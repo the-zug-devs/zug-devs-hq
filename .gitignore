@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Node / Vite
+node_modules/
+web/dist/
+.npm/
+
+# Environment / secrets
+.env
+.env.*
+!.env.example
+
+# Terraform (state lives in the infra repo, but never commit it anywhere)
+*.tfstate
+*.tfstate.*
+.terraform/
+
+# Databricks bundle local state
+.databricks/
+
+# Editors / OS
+.idea/
+.vscode/
+.DS_Store

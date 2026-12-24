@@ -1,0 +1,16 @@
+# Databricks Apps configuration.
+# The app listens on the port Databricks injects via $DATABRICKS_APP_PORT.
+# Front end must be built (web/dist) before deploy — CI does this.
+command:
+  - bash
+  - -c
+  - >-
+    pip install -r app/requirements.txt &&
+    cd app &&
+    uvicorn main:app --host 0.0.0.0 --port ${DATABRICKS_APP_PORT:-8000}
+
+env:
+  # Lakebase/Postgres settings are injected by the app's resource binding
+  # (see zug-devs-infra). No secrets in this file.
+  - name: APP_ENV
+    value: production

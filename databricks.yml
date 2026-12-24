@@ -1,0 +1,27 @@
+# Declarative Automation Bundle (formerly Databricks Asset Bundle).
+# One app resource for the whole platform — modules live inside it.
+#
+# The workspace host is a variable so no personal workspace URL is baked
+# into the repo. CI passes it from the DATABRICKS_HOST secret:
+#   databricks bundle deploy --var="workspace_host=$DATABRICKS_HOST"
+bundle:
+  name: zug-devs-hq
+
+variables:
+  workspace_host:
+    description: Databricks workspace URL (set from DATABRICKS_HOST secret in CI)
+    default: ""
+
+resources:
+  apps:
+    zug-devs-hq:
+      name: zug-devs-hq
+      description: "Zug Devs HQ — one app, many personal tools (gym, food, ...)"
+      source_code_path: ${workspace.file_path}
+
+targets:
+  prod:
+    mode: production
+    default: true
+    workspace:
+      host: ${var.workspace_host}
