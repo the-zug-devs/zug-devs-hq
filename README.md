@@ -20,7 +20,8 @@ and stand as a public portfolio piece.
   **Tailwind CSS + shadcn/ui** (Radix primitives; components copied into
   `web/src/components/ui` and owned by this repo, not a black-box library),
   **lucide-react** icons, **TanStack Query** for API data fetching, and
-  **react-router** for page routing. New shadcn components are added one at
+  **react-router** for page routing, and **Recharts** (via the shadcn-style
+  `ChartContainer`) for charts. New shadcn components are added one at
   a time as pages need them (`components.json` holds the conventions).
 - **Lakebase Postgres** for data, one schema per module (`gym`, `food`, ...).
   Connection settings come from environment variables; no secrets in code.
@@ -65,36 +66,61 @@ databricks bundle run zug-devs-hq   # deploy alone does not restart the app
 
 Required GitHub secrets: `DATABRICKS_HOST` (workspace URL) and
 `DATABRICKS_TOKEN`. Until they are set, the deploy workflow skips with a
-notice so CI stays green.
+notice so CI stays green. Deploy runs only after CI passes on `main`
+(`workflow_run`), and a scheduled wake-up workflow restarts the app each
+morning against the 24-hour auto-stop.
+
+## Write authentication
+
+All `POST` endpoints require an `X-API-Key` header matching the
+`ZUG_API_KEY` environment variable, compared in constant time. Writes
+**fail closed**: if `ZUG_API_KEY` is unset, every write is refused with
+503. Set the key as a Databricks app secret / environment variable in
+the workspace (and in the caller's secret store) — never commit it.
+Generate one with e.g. `openssl rand -hex 32`. Reads (`GET`) currently
+rely on Databricks Apps workspace authentication; whether they need
+more is an open decision, noted here so it is made deliberately.
+
+## API types
+
+Front-end types are generated from the FastAPI OpenAPI schema — do not
+hand-copy models into TypeScript. After changing an API model:
+
+```bash
+python scripts/export_openapi.py   # writes openapi.json
+cd web && npm run gen:types        # writes src/lib/api-types.ts
+```
+
+Commit `openapi.json` and `web/src/lib/api-types.ts` with the change.
 
 Infrastructure (the app resource, Lakebase project, permissions) is managed
 with Terraform in the companion repo,
-[zug-devs-infra](https://github.com/the-zug-devs/zug-devs-infra).
+[zug-dev-infra](https://github.com/the-zug-devs/zug-dev-infra).
 
 ## Local development
 
-Backend:
+Backend (from repo root):
 
 ```bash
-cd app
 python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
-uvicorn main:app --reload --port 8000
+pip install -r app/requirements.txt
+ZUG_API_KEY=dev-key uvicorn app.main:app --reload --port 8000
 ```
 
 Front end (separate terminal; Vite proxies `/api` to port 8000):
 
 ```bash
 cd web
-npm install
+npm ci
 npm run dev
 ```
 
 Tests:
 
 ```bash
-pip install -r app/requirements.txt pytest httpx
+pip install -r app/requirements.txt pytest httpx ruff
 pytest
+ruff check app tests scripts
 ```
 
 ## Roadmap
@@ -124,6 +150,8 @@ web/
     pages/Food.tsx
 databricks.yml       bundle declaring the one app resource
 app.yaml             Databricks Apps run command
-.github/workflows/   ci.yml, deploy.yml
+.github/workflows/   ci.yml, deploy.yml, wake.yml
 tests/               pytest
+pyproject.toml       ruff + pytest config, pinned dependencies
+openapi.json         exported API schema (source for TS types)
 ```

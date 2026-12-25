@@ -7,6 +7,16 @@
 bundle:
   name: zug-devs-hq
 
+# web/dist is gitignored, and bundle sync honors .gitignore — without
+# this include, deploy would ship the API with no front end.
+sync:
+  include:
+    - web/dist/**
+  exclude:
+    - tests/**
+    - web/src/**
+    - web/node_modules/**
+
 variables:
   workspace_host:
     description: Databricks workspace URL (set from DATABRICKS_HOST secret in CI)

@@ -12,10 +12,11 @@ The app shows counts and warnings only. Ordering always stays a human,
 approval-gated action outside this app.
 """
 
-from typing import Optional
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
+
+from app.auth import require_api_key
 
 router = APIRouter()
 
@@ -37,7 +38,7 @@ class CountUpdate(BaseModel):
     quantity: float
     unit: str
     idempotency_key: str = Field(description="Client-supplied dedupe key")
-    note: Optional[str] = None
+    note: str | None = None
 
 
 @router.get("/inventory", response_model=Inventory)
@@ -49,7 +50,9 @@ def inventory() -> Inventory:
     )
 
 
-@router.post("/counts", status_code=202)
+@router.post(
+    "/counts", status_code=202, dependencies=[Depends(require_api_key)]
+)
 def record_count(update: CountUpdate) -> dict:
     """Stub count endpoint. TODO: persist to the food schema."""
     return {

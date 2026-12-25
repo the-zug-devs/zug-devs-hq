@@ -9,6 +9,10 @@ venv/
 node_modules/
 web/dist/
 .npm/
+*.tsbuildinfo
+coverage/
+web/.env
+web/.env.*
 
 # Environment / secrets
 .env
@@ -27,3 +31,4 @@ web/dist/
 .idea/
 .vscode/
 .DS_Store
+.ruff_cache/

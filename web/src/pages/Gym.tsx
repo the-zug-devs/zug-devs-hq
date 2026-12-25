@@ -7,20 +7,9 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 
-interface LiftTarget {
-  name: string;
-  target_weight: number | null;
-  sets: number;
-  reps: number;
-  rack_height: string | null;
-}
+import type { components } from "@/lib/api-types";
 
-interface TodayBrief {
-  workout: "leg" | "chest" | "back";
-  lifts: LiftTarget[];
-  elliptical_miles: number;
-  note: string;
-}
+type TodayBrief = components["schemas"]["TodayBrief"];
 
 async function fetchToday(): Promise<TodayBrief> {
   const r = await fetch("/api/gym/today");
@@ -34,8 +23,10 @@ export default function Gym() {
     queryFn: fetchToday,
   });
 
-  if (isPending) return <p className="text-muted-foreground">Loading today's brief…</p>;
-  if (error) return <p>Could not load today's brief: {error.message}</p>;
+  if (isPending) return (
+      <p className="text-muted-foreground" aria-live="polite">Loading today's brief…</p>
+    );
+  if (error) return <p role="alert">Could not load today's brief: {error.message}</p>;
 
   return (
     <Card>

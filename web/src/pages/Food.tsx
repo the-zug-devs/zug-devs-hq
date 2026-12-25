@@ -7,17 +7,9 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 
-interface InventoryItem {
-  name: string;
-  quantity: number;
-  unit: string;
-  running_short: boolean;
-}
+import type { components } from "@/lib/api-types";
 
-interface Inventory {
-  items: InventoryItem[];
-  note: string;
-}
+type Inventory = components["schemas"]["Inventory"];
 
 async function fetchInventory(): Promise<Inventory> {
   const r = await fetch("/api/food/inventory");
@@ -31,8 +23,10 @@ export default function Food() {
     queryFn: fetchInventory,
   });
 
-  if (isPending) return <p className="text-muted-foreground">Loading inventory…</p>;
-  if (error) return <p>Could not load inventory: {error.message}</p>;
+  if (isPending) return (
+      <p className="text-muted-foreground" aria-live="polite">Loading inventory…</p>
+    );
+  if (error) return <p role="alert">Could not load inventory: {error.message}</p>;
 
   return (
     <Card>

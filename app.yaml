@@ -6,11 +6,12 @@ command:
   - -c
   - >-
     pip install -r app/requirements.txt &&
-    cd app &&
-    uvicorn main:app --host 0.0.0.0 --port ${DATABRICKS_APP_PORT:-8000}
+    uvicorn app.main:app --host 0.0.0.0 --port ${DATABRICKS_APP_PORT:-8000}
 
 env:
   # Lakebase/Postgres settings are injected by the app's resource binding
-  # (see zug-devs-infra). No secrets in this file.
+  # (see zug-dev-infra). ZUG_API_KEY must be set as an app secret/env var
+  # in the workspace — writes fail closed until it exists. No secrets in
+  # this file.
   - name: APP_ENV
     value: production

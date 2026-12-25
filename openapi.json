@@ -1,0 +1,529 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Zug Devs HQ",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/api/gym/today": {
+      "get": {
+        "tags": [
+          "gym"
+        ],
+        "summary": "Today",
+        "description": "Stub brief. TODO: derive from the most recent logged session.",
+        "operationId": "today_api_gym_today_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TodayBrief"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/gym/sessions": {
+      "post": {
+        "tags": [
+          "gym"
+        ],
+        "summary": "Log Session",
+        "description": "Stub log endpoint. TODO: persist to the gym schema, advance rotation.",
+        "operationId": "log_session_api_gym_sessions_post",
+        "parameters": [
+          {
+            "name": "x-api-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionLog"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Log Session Api Gym Sessions Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/gym/progression": {
+      "get": {
+        "tags": [
+          "gym"
+        ],
+        "summary": "Progression",
+        "description": "Stub progression. TODO: per-lift history from the gym schema.",
+        "operationId": "progression_api_gym_progression_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Progression"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/food/inventory": {
+      "get": {
+        "tags": [
+          "food"
+        ],
+        "summary": "Inventory",
+        "description": "Stub inventory. TODO: read from the food schema in Lakebase.",
+        "operationId": "inventory_api_food_inventory_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Inventory"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/food/counts": {
+      "post": {
+        "tags": [
+          "food"
+        ],
+        "summary": "Record Count",
+        "description": "Stub count endpoint. TODO: persist to the food schema.",
+        "operationId": "record_count_api_food_counts_post",
+        "parameters": [
+          {
+            "name": "x-api-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CountUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Record Count Api Food Counts Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/health": {
+      "get": {
+        "summary": "Health",
+        "description": "Liveness probe used by CI, tests, and deploy health checks.",
+        "operationId": "health_api_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Health Api Health Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "CountUpdate": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "quantity": {
+            "type": "number",
+            "title": "Quantity"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "title": "Idempotency Key",
+            "description": "Client-supplied dedupe key"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "quantity",
+          "unit",
+          "idempotency_key"
+        ],
+        "title": "CountUpdate"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "Inventory": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/InventoryItem"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "note": {
+            "type": "string",
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "note"
+        ],
+        "title": "Inventory"
+      },
+      "InventoryItem": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "quantity": {
+            "type": "number",
+            "title": "Quantity"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          },
+          "running_short": {
+            "type": "boolean",
+            "title": "Running Short",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "quantity",
+          "unit"
+        ],
+        "title": "InventoryItem"
+      },
+      "LiftProgression": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "points": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Points",
+            "description": "Dated top-set / can-do points, oldest first"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "LiftProgression"
+      },
+      "LiftTarget": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "target_weight": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Weight",
+            "description": "Target weight from last session's 'can do'"
+          },
+          "sets": {
+            "type": "integer",
+            "title": "Sets"
+          },
+          "reps": {
+            "type": "integer",
+            "title": "Reps"
+          },
+          "rack_height": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rack Height",
+            "description": "Rack pin height, e.g. 'safeties 13, cups 23'"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "sets",
+          "reps"
+        ],
+        "title": "LiftTarget"
+      },
+      "Progression": {
+        "properties": {
+          "lifts": {
+            "items": {
+              "$ref": "#/components/schemas/LiftProgression"
+            },
+            "type": "array",
+            "title": "Lifts"
+          },
+          "note": {
+            "type": "string",
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "lifts",
+          "note"
+        ],
+        "title": "Progression"
+      },
+      "SessionLog": {
+        "properties": {
+          "workout": {
+            "$ref": "#/components/schemas/WorkoutType"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "title": "Idempotency Key",
+            "description": "Client-supplied dedupe key"
+          },
+          "completed": {
+            "type": "boolean",
+            "title": "Completed",
+            "default": true
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "workout",
+          "idempotency_key"
+        ],
+        "title": "SessionLog"
+      },
+      "TodayBrief": {
+        "properties": {
+          "workout": {
+            "$ref": "#/components/schemas/WorkoutType"
+          },
+          "lifts": {
+            "items": {
+              "$ref": "#/components/schemas/LiftTarget"
+            },
+            "type": "array",
+            "title": "Lifts"
+          },
+          "elliptical_miles": {
+            "type": "number",
+            "title": "Elliptical Miles",
+            "default": 1.0
+          },
+          "note": {
+            "type": "string",
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "workout",
+          "lifts",
+          "note"
+        ],
+        "title": "TodayBrief"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      },
+      "WorkoutType": {
+        "type": "string",
+        "enum": [
+          "leg",
+          "chest",
+          "back"
+        ],
+        "title": "WorkoutType"
+      }
+    }
+  }
+}
