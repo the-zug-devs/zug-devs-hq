@@ -1,5 +1,5 @@
 from datetime import date
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 import pytest
 from fastapi.testclient import TestClient
@@ -12,6 +12,7 @@ from app.modules.wealth.routes import (
     Kind,
     ValueIn,
     derive_status,
+    get_session,
 )
 
 client = TestClient(app)
@@ -53,68 +54,72 @@ def test_writes_fail_closed_without_key(monkeypatch):
     assert r.status_code == 503
 
 
-def _mock_conn(fetchone=None, fetchall=None):
-    conn = MagicMock()
-    conn.execute.return_value.fetchone.return_value = fetchone
-    conn.execute.return_value.fetchall.return_value = fetchall or []
-    cm = MagicMock()
-    cm.__enter__.return_value = conn
-    cm.__exit__.return_value = False
-    return conn, cm
+
+def _override(session):
+    app.dependency_overrides[get_session] = lambda: session
+
+
+def teardown_function():
+    app.dependency_overrides.clear()
 
 
 def test_scd2_close_and_insert(monkeypatch):
     monkeypatch.setenv("ZUG_API_KEY", "test-key")
-    conn, cm = _mock_conn(fetchone=(1,))
-    with patch("app.modules.wealth.routes.db.connection", return_value=cm):
-        r = client.post("/api/wealth/definitions", headers={"X-API-Key": "test-key"},
-                        json={"metric_key": "sleep_avg_1w", "name": "Sleep",
-                              "wealth": "physical", "kind": "metric",
-                              "unit": "hours", "target_value": 8,
-                              "comparison": "gte", "window_days": 7,
-                              "aggregation": "avg", "formula_text": "avg",
-                              "valid_from": "2027-01-03"})
+    session = MagicMock()
+    current = MagicMock(version=1)
+    session.scalar.return_value = current
+    _override(session)
+    r = client.post("/api/wealth/definitions", headers={"X-API-Key": "test-key"},
+                    json={"metric_key": "sleep_avg_1w", "name": "Sleep",
+                          "wealth": "physical", "kind": "metric",
+                          "unit": "hours", "target_value": 8,
+                          "comparison": "gte", "window_days": 7,
+                          "aggregation": "avg", "formula_text": "avg",
+                          "valid_from": "2027-01-03"})
     assert r.status_code == 201
     assert r.json() == {"metric_key": "sleep_avg_1w", "version": 2}
-    sql = " ".join(c.args[0] for c in conn.execute.call_args_list)
-    assert "is_current=false" in sql and "INSERT INTO wealth.metric_definition" in sql
+    assert current.is_current is False
+    assert str(current.valid_to) == "2027-01-03"
+    added = session.add.call_args.args[0]
+    assert added.version == 2 and added.is_current is True
 
 
-def test_value_upsert_idempotent_sql(monkeypatch):
+def test_value_upsert(monkeypatch):
     monkeypatch.setenv("ZUG_API_KEY", "test-key")
-    conn, cm = _mock_conn()
-    with patch("app.modules.wealth.routes.db.connection", return_value=cm):
-        r = client.post("/api/wealth/values", headers={"X-API-Key": "test-key"},
-                        json={"metric_key": "hindi_days_1w",
-                              "week_start": "2026-12-20", "value": 6})
+    session = MagicMock()
+    _override(session)
+    r = client.post("/api/wealth/values", headers={"X-API-Key": "test-key"},
+                    json={"metric_key": "hindi_days_1w",
+                          "week_start": "2026-12-20", "value": 6})
     assert r.status_code == 202
-    assert "ON CONFLICT" in conn.execute.call_args.args[0]
+    stmt = session.execute.call_args.args[0]
+    assert "ON CONFLICT" in str(stmt.compile(
+        dialect=__import__("sqlalchemy.dialects.postgresql",
+                           fromlist=["dialect"]).dialect()))
+
+
+def test_list_metrics_and_history_mocked():
+    from decimal import Decimal
+    row = {"metric_key": "hindi_days_1w", "name": "Hindi", "wealth": "mental",
+           "kind": "metric", "unit": "days", "target_value": Decimal(6),
+           "comparison": "gte", "window_days": 7, "aggregation": "sum",
+           "formula_text": "f", "definition_version": 1,
+           "latest_week": date(2026, 12, 20), "latest_value": Decimal(6),
+           "status": "on_track"}
+    session = MagicMock()
+    session.execute.return_value.mappings.return_value.all.return_value = [row]
+    point = MagicMock(week_start=date(2026, 12, 20), value=Decimal(6),
+                      source="manual")
+    session.scalars.return_value.all.return_value = [point]
+    _override(session)
+    r = client.get("/api/wealth/metrics")
+    assert r.status_code == 200 and r.json()[0]["status"] == "on_track"
+    r = client.get("/api/wealth/metrics/hindi_days_1w/history")
+    assert r.json() == [{"week_start": "2026-12-20", "value": 6.0,
+                         "source": "manual"}]
 
 
 def test_metrics_503_when_db_unconfigured(monkeypatch):
     monkeypatch.delenv("DATABASE_URL", raising=False)
     monkeypatch.delenv("PGHOST", raising=False)
     assert client.get("/api/wealth/metrics").status_code == 503
-
-def test_list_metrics_and_history_mocked():
-    from decimal import Decimal
-    row = ("hindi_days_1w","Hindi","mental","metric","days",Decimal(6),"gte",
-           7,"sum","f",1,date(2026,12,20),Decimal(6),"on_track")
-    cols = ["metric_key","name","wealth","kind","unit","target_value",
-            "comparison","window_days","aggregation","formula_text",
-            "definition_version","latest_week","latest_value","status"]
-    conn, cm = _mock_conn(fetchall=[row])
-    desc = MagicMock()
-    desc.description = [MagicMock(name=c) for c in cols]
-    for m, c in zip(desc.description, cols, strict=True):
-        m.name = c
-    conn.execute.side_effect = [MagicMock(fetchall=lambda: [row]), desc]
-    with patch("app.modules.wealth.routes.db.connection", return_value=cm):
-        r = client.get("/api/wealth/metrics")
-    assert r.status_code == 200
-    assert r.json()[0]["status"] == "on_track"
-    conn2, cm2 = _mock_conn(fetchall=[(date(2026,12,20), Decimal(6), "manual")])
-    with patch("app.modules.wealth.routes.db.connection", return_value=cm2):
-        r = client.get("/api/wealth/metrics/hindi_days_1w/history")
-    assert r.json() == [{"week_start": "2026-12-20", "value": 6.0,
-                         "source": "manual"}]

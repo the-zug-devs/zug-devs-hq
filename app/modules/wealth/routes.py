@@ -6,12 +6,17 @@ values; derive judgment at read time. Goals carry no status.
 
 from datetime import date
 from enum import StrEnum
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field, field_validator
+from sqlalchemy import select, text
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.orm import Session
 
-from app import db
 from app.auth import require_api_key
+from app.db import get_session as _get_session
+from app.modules.wealth.models import MetricDefinition, MetricValue
 
 router = APIRouter()
 SCHEMA = "wealth"
@@ -99,29 +104,28 @@ class DefinitionIn(BaseModel):
     valid_from: date
 
 
-def _conn():
+
+def get_session():
     try:
-        return db.connection(SCHEMA)
-    except ValueError:
-        raise
+        yield from _get_session()
     except RuntimeError as exc:
         raise HTTPException(503, "Database not configured.") from exc
 
 
+SessionDep = Annotated[Session, Depends(get_session)]
+
+
 @router.get("/metrics", response_model=list[MetricStatus])
-def list_metrics() -> list[MetricStatus]:
+def list_metrics(session: SessionDep) -> list[MetricStatus]:
     try:
-        with _conn() as conn:
-            rows = conn.execute(
-                "SELECT * FROM wealth.metric_status ORDER BY wealth, name"
-            ).fetchall()
-            cols = [d.name for d in conn.execute(
-                "SELECT * FROM wealth.metric_status LIMIT 0").description]
+        rows = session.execute(text(
+            "SELECT * FROM wealth.metric_status ORDER BY wealth, name")
+        ).mappings().all()
     except RuntimeError as exc:
         raise HTTPException(503, "Database not configured.") from exc
     out = []
     for r in rows:
-        d = dict(zip(cols, r, strict=True))
+        d = dict(r)
         for k in ("target_value", "latest_value"):
             d[k] = float(d[k]) if d[k] is not None else None
         d["status"] = derive_status(
@@ -131,61 +135,48 @@ def list_metrics() -> list[MetricStatus]:
 
 
 @router.get("/metrics/{key}/history", response_model=list[HistoryPoint])
-def history(key: str) -> list[HistoryPoint]:
-    try:
-        with _conn() as conn:
-            rows = conn.execute(
-                "SELECT week_start, value, source FROM wealth.metric_value "
-                "WHERE metric_key=%s ORDER BY week_start", (key,)).fetchall()
-    except RuntimeError as exc:
-        raise HTTPException(503, "Database not configured.") from exc
-    return [HistoryPoint(week_start=r[0], value=float(r[1]), source=r[2])
-            for r in rows]
+def history(key: str, session: SessionDep) -> list[HistoryPoint]:
+    rows = session.scalars(
+        select(MetricValue).where(MetricValue.metric_key == key)
+        .order_by(MetricValue.week_start)).all()
+    return [HistoryPoint(week_start=r.week_start, value=float(r.value),
+                         source=r.source) for r in rows]
 
 
 @router.post("/values", status_code=202, dependencies=[Depends(require_api_key)])
-def upsert_value(v: ValueIn) -> dict:
+def upsert_value(v: ValueIn, session: SessionDep) -> dict:
     """Idempotent upsert on (metric_key, week_start)."""
-    try:
-        with _conn() as conn:
-            conn.execute(
-                "INSERT INTO wealth.metric_value "
-                "(metric_key, week_start, value, source) VALUES (%s,%s,%s,%s) "
-                "ON CONFLICT (metric_key, week_start) DO UPDATE SET "
-                "value=EXCLUDED.value, source=EXCLUDED.source, "
-                "recorded_at=now()",
-                (v.metric_key, v.week_start, v.value, v.source))
-            conn.commit()
-    except RuntimeError as exc:
-        raise HTTPException(503, "Database not configured.") from exc
+    stmt = pg_insert(MetricValue).values(
+        metric_key=v.metric_key, week_start=v.week_start,
+        value=v.value, source=v.source)
+    stmt = stmt.on_conflict_do_update(
+        index_elements=["metric_key", "week_start"],
+        set_={"value": stmt.excluded.value, "source": stmt.excluded.source})
+    session.execute(stmt)
+    session.commit()
     return {"accepted": True, "metric_key": v.metric_key,
             "week_start": str(v.week_start)}
 
 
 @router.post("/definitions", status_code=201,
              dependencies=[Depends(require_api_key)])
-def new_definition(d: DefinitionIn) -> dict:
+def new_definition(d: DefinitionIn,
+                   session: SessionDep) -> dict:
     """SCD2: close current version at valid_from, insert next version."""
-    try:
-        with _conn() as conn:
-            row = conn.execute(
-                "SELECT version FROM wealth.metric_definition "
-                "WHERE metric_key=%s AND is_current", (d.metric_key,)).fetchone()
-            version = (row[0] + 1) if row else 1
-            if row:
-                conn.execute(
-                    "UPDATE wealth.metric_definition SET valid_to=%s, "
-                    "is_current=false WHERE metric_key=%s AND is_current",
-                    (d.valid_from, d.metric_key))
-            conn.execute(
-                "INSERT INTO wealth.metric_definition (metric_key,version,"
-                "name,wealth,kind,unit,target_value,comparison,window_days,"
-                "aggregation,formula_text,valid_from) VALUES "
-                "(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
-                (d.metric_key, version, d.name, d.wealth, d.kind, d.unit,
-                 d.target_value, d.comparison, d.window_days, d.aggregation,
-                 d.formula_text, d.valid_from))
-            conn.commit()
-    except RuntimeError as exc:
-        raise HTTPException(503, "Database not configured.") from exc
+    current = session.scalar(select(MetricDefinition).where(
+        MetricDefinition.metric_key == d.metric_key,
+        MetricDefinition.is_current))
+    version = current.version + 1 if current else 1
+    if current:
+        current.valid_to = d.valid_from
+        current.is_current = False
+        session.flush()
+    session.add(MetricDefinition(
+        metric_key=d.metric_key, version=version, name=d.name,
+        wealth=d.wealth, kind=d.kind, unit=d.unit,
+        target_value=d.target_value, comparison=d.comparison,
+        window_days=d.window_days, aggregation=d.aggregation,
+        formula_text=d.formula_text, valid_from=d.valid_from,
+        is_current=True))
+    session.commit()
     return {"metric_key": d.metric_key, "version": version}

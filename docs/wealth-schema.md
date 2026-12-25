@@ -11,6 +11,20 @@ without breaking this one.
 > heart-rate values are exactly that. Schema-as-code is fine; decide
 > before seeding real values into Lakebase.
 
+## Tooling
+
+SQLAlchemy models (`app/modules/wealth/models.py`) are the source of
+truth. Alembic migrations (`alembic/versions/`) are hand-written where
+autogenerate is weak (views, partial unique index). Seed definitions
+are a **data migration** (0002), not a script, so the deploy migration
+step guarantees definitions exist wherever the schema does. Migrations
+run as a **deploy step** (`alembic upgrade head` in deploy.yml,
+guard-skipped without the DATABASE_URL secret), never at app startup.
+
+The ERD in [erd.md](erd.md) is generated from the models by
+`scripts/gen_erd.py` (`make erd`, pre-commit hook); CI regenerates it
+and fails if it differs, keeping it constantly up-to-date.
+
 ## Layout
 
 ```mermaid

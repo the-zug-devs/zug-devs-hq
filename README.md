@@ -23,8 +23,12 @@ and stand as a public portfolio piece.
   **react-router** for page routing, and **Recharts** (via the shadcn-style
   `ChartContainer`) for charts. New shadcn components are added one at
   a time as pages need them (`components.json` holds the conventions).
-- **Lakebase Postgres** for data, one schema per module (`gym`, `food`, ...).
-  Connection settings come from environment variables; no secrets in code.
+- **Lakebase Postgres** for data, one schema per module (`gym`, `food`,
+  `wealth`, ...). SQLAlchemy models are the schema source of truth;
+  Alembic migrations run as a deploy step, never at app startup.
+  The ERD ([docs/erd.md](docs/erd.md)) is generated from the models;
+  CI fails if it is stale. Connection settings come from environment
+  variables; no secrets in code.
 - **Push-in data design.** The app runs on Databricks Free Edition, where
   outbound internet is restricted to a limited set of trusted domains. So the
   app does not pull from external services at request time. Data is pushed in

@@ -8,6 +8,8 @@ dependencies = [
     "uvicorn==0.58.0",
     "pydantic==2.14.4",
     "psycopg[binary,pool]==3.3.11",
+    "sqlalchemy==2.1.10",
+    "alembic==1.20.1",
 ]
 
 [dependency-groups]
@@ -38,3 +40,6 @@ branch = true
 # `pytest --cov` locally applies the same bar.
 fail_under = 90
 show_missing = true
+
+[tool.ruff.lint.per-file-ignores]
+"alembic/versions/*.py" = ["E501"]
