@@ -132,7 +132,12 @@ ruff check app tests scripts
    notes app cannot show.
 2. **Food** (second): inventory counts, running-short warnings, subscription
    cadence. The app shows counts; it never orders anything.
-3. Later modules as they earn their place: wealth metrics, cards, poker.
+3. **Wealth metrics**: EAV + SCD2 schema in Lakebase — see
+   [docs/wealth-schema.md](docs/wealth-schema.md). Formula stored as
+   descriptive text + structured fields, weekly raw values; both
+   decisions revisitable. Sensitivity: see the note in that doc before
+   seeding real financial/health values on Free Edition.
+4. Later modules as they earn their place: cards, poker.
 
 ## Layout
 
@@ -143,6 +148,7 @@ app/
   modules/
     gym/routes.py    /api/gym/*
     food/routes.py   /api/food/*
+    wealth/routes.py /api/wealth/*
 web/
   src/
     App.tsx          shell + navigation

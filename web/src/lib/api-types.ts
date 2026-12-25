@@ -104,6 +104,80 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/wealth/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Metrics */
+        get: operations["list_metrics_api_wealth_metrics_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/wealth/metrics/{key}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** History */
+        get: operations["history_api_wealth_metrics__key__history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/wealth/values": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upsert Value
+         * @description Idempotent upsert on (metric_key, week_start).
+         */
+        post: operations["upsert_value_api_wealth_values_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/wealth/definitions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * New Definition
+         * @description SCD2: close current version at valid_from, insert next version.
+         */
+        post: operations["new_definition_api_wealth_definitions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -128,6 +202,16 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * Aggregation
+         * @enum {string}
+         */
+        Aggregation: "sum" | "avg" | "latest" | "diff" | "ratio";
+        /**
+         * Comparison
+         * @enum {string}
+         */
+        Comparison: "gte" | "lte" | "eq";
         /** CountUpdate */
         CountUpdate: {
             /** Name */
@@ -144,10 +228,47 @@ export interface components {
             /** Note */
             note?: string | null;
         };
+        /** DefinitionIn */
+        DefinitionIn: {
+            /** Metric Key */
+            metric_key: string;
+            /** Name */
+            name: string;
+            /** Wealth */
+            wealth: string;
+            kind: components["schemas"]["Kind"];
+            /** Unit */
+            unit: string;
+            /** Target Value */
+            target_value?: number | null;
+            comparison?: components["schemas"]["Comparison"] | null;
+            /** Window Days */
+            window_days?: number | null;
+            aggregation?: components["schemas"]["Aggregation"] | null;
+            /** Formula Text */
+            formula_text: string;
+            /**
+             * Valid From
+             * Format: date
+             */
+            valid_from: string;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** HistoryPoint */
+        HistoryPoint: {
+            /**
+             * Week Start
+             * Format: date
+             */
+            week_start: string;
+            /** Value */
+            value: number;
+            /** Source */
+            source: string;
         };
         /** Inventory */
         Inventory: {
@@ -170,6 +291,11 @@ export interface components {
              */
             running_short: boolean;
         };
+        /**
+         * Kind
+         * @enum {string}
+         */
+        Kind: "goal" | "metric";
         /** LiftProgression */
         LiftProgression: {
             /** Name */
@@ -200,6 +326,34 @@ export interface components {
              * @description Rack pin height, e.g. 'safeties 13, cups 23'
              */
             rack_height?: string | null;
+        };
+        /** MetricStatus */
+        MetricStatus: {
+            /** Metric Key */
+            metric_key: string;
+            /** Name */
+            name: string;
+            /** Wealth */
+            wealth: string;
+            kind: components["schemas"]["Kind"];
+            /** Unit */
+            unit: string;
+            /** Target Value */
+            target_value: number | null;
+            comparison: components["schemas"]["Comparison"] | null;
+            /** Window Days */
+            window_days: number | null;
+            aggregation: components["schemas"]["Aggregation"] | null;
+            /** Formula Text */
+            formula_text: string;
+            /** Definition Version */
+            definition_version: number;
+            /** Latest Week */
+            latest_week: string | null;
+            /** Latest Value */
+            latest_value: number | null;
+            /** Status */
+            status: string | null;
         };
         /** Progression */
         Progression: {
@@ -249,6 +403,23 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /** ValueIn */
+        ValueIn: {
+            /** Metric Key */
+            metric_key: string;
+            /**
+             * Week Start
+             * Format: date
+             */
+            week_start: string;
+            /** Value */
+            value: number;
+            /**
+             * Source
+             * @default manual
+             */
+            source: string;
         };
         /**
          * WorkoutType
@@ -378,6 +549,131 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_metrics_api_wealth_metrics_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetricStatus"][];
+                };
+            };
+        };
+    };
+    history_api_wealth_metrics__key__history_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryPoint"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upsert_value_api_wealth_values_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-api-key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ValueIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    new_definition_api_wealth_definitions_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-api-key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DefinitionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -24,7 +24,7 @@ from psycopg_pool import ConnectionPool
 
 # Module schemas are internal constants, never user input; the allowlist
 # keeps it that way even if a future caller passes something dynamic.
-ALLOWED_SCHEMAS = frozenset({"gym", "food", "public"})
+ALLOWED_SCHEMAS = frozenset({"gym", "food", "wealth", "public"})
 
 _pool: ConnectionPool | None = None
 

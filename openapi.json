@@ -195,6 +195,201 @@
         }
       }
     },
+    "/api/wealth/metrics": {
+      "get": {
+        "tags": [
+          "wealth"
+        ],
+        "summary": "List Metrics",
+        "operationId": "list_metrics_api_wealth_metrics_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MetricStatus"
+                  },
+                  "type": "array",
+                  "title": "Response List Metrics Api Wealth Metrics Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/wealth/metrics/{key}/history": {
+      "get": {
+        "tags": [
+          "wealth"
+        ],
+        "summary": "History",
+        "operationId": "history_api_wealth_metrics__key__history_get",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/HistoryPoint"
+                  },
+                  "title": "Response History Api Wealth Metrics  Key  History Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/wealth/values": {
+      "post": {
+        "tags": [
+          "wealth"
+        ],
+        "summary": "Upsert Value",
+        "description": "Idempotent upsert on (metric_key, week_start).",
+        "operationId": "upsert_value_api_wealth_values_post",
+        "parameters": [
+          {
+            "name": "x-api-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ValueIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Upsert Value Api Wealth Values Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/wealth/definitions": {
+      "post": {
+        "tags": [
+          "wealth"
+        ],
+        "summary": "New Definition",
+        "description": "SCD2: close current version at valid_from, insert next version.",
+        "operationId": "new_definition_api_wealth_definitions_post",
+        "parameters": [
+          {
+            "name": "x-api-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DefinitionIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response New Definition Api Wealth Definitions Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/health": {
       "get": {
         "summary": "Health",
@@ -219,6 +414,26 @@
   },
   "components": {
     "schemas": {
+      "Aggregation": {
+        "type": "string",
+        "enum": [
+          "sum",
+          "avg",
+          "latest",
+          "diff",
+          "ratio"
+        ],
+        "title": "Aggregation"
+      },
+      "Comparison": {
+        "type": "string",
+        "enum": [
+          "gte",
+          "lte",
+          "eq"
+        ],
+        "title": "Comparison"
+      },
       "CountUpdate": {
         "properties": {
           "name": {
@@ -263,6 +478,97 @@
         ],
         "title": "CountUpdate"
       },
+      "DefinitionIn": {
+        "properties": {
+          "metric_key": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$",
+            "title": "Metric Key"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Name"
+          },
+          "wealth": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Wealth"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/Kind"
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Unit"
+          },
+          "target_value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Value"
+          },
+          "comparison": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Comparison"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "window_days": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Window Days"
+          },
+          "aggregation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Aggregation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "formula_text": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Formula Text"
+          },
+          "valid_from": {
+            "type": "string",
+            "format": "date",
+            "title": "Valid From"
+          }
+        },
+        "type": "object",
+        "required": [
+          "metric_key",
+          "name",
+          "wealth",
+          "kind",
+          "unit",
+          "formula_text",
+          "valid_from"
+        ],
+        "title": "DefinitionIn"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -275,6 +581,30 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
+      },
+      "HistoryPoint": {
+        "properties": {
+          "week_start": {
+            "type": "string",
+            "format": "date",
+            "title": "Week Start"
+          },
+          "value": {
+            "type": "number",
+            "title": "Value"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          }
+        },
+        "type": "object",
+        "required": [
+          "week_start",
+          "value",
+          "source"
+        ],
+        "title": "HistoryPoint"
       },
       "Inventory": {
         "properties": {
@@ -324,6 +654,14 @@
           "unit"
         ],
         "title": "InventoryItem"
+      },
+      "Kind": {
+        "type": "string",
+        "enum": [
+          "goal",
+          "metric"
+        ],
+        "title": "Kind"
       },
       "LiftProgression": {
         "properties": {
@@ -393,6 +731,131 @@
           "reps"
         ],
         "title": "LiftTarget"
+      },
+      "MetricStatus": {
+        "properties": {
+          "metric_key": {
+            "type": "string",
+            "title": "Metric Key"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "wealth": {
+            "type": "string",
+            "title": "Wealth"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/Kind"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          },
+          "target_value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Value"
+          },
+          "comparison": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Comparison"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "window_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Window Days"
+          },
+          "aggregation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Aggregation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "formula_text": {
+            "type": "string",
+            "title": "Formula Text"
+          },
+          "definition_version": {
+            "type": "integer",
+            "title": "Definition Version"
+          },
+          "latest_week": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Week"
+          },
+          "latest_value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Value"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "metric_key",
+          "name",
+          "wealth",
+          "kind",
+          "unit",
+          "target_value",
+          "comparison",
+          "window_days",
+          "aggregation",
+          "formula_text",
+          "definition_version",
+          "latest_week",
+          "latest_value",
+          "status"
+        ],
+        "title": "MetricStatus"
       },
       "Progression": {
         "properties": {
@@ -519,6 +982,36 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "ValueIn": {
+        "properties": {
+          "metric_key": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$",
+            "title": "Metric Key"
+          },
+          "week_start": {
+            "type": "string",
+            "format": "date",
+            "title": "Week Start"
+          },
+          "value": {
+            "type": "number",
+            "title": "Value"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source",
+            "default": "manual"
+          }
+        },
+        "type": "object",
+        "required": [
+          "metric_key",
+          "week_start",
+          "value"
+        ],
+        "title": "ValueIn"
       },
       "WorkoutType": {
         "type": "string",

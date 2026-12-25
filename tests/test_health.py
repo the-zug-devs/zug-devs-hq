@@ -15,7 +15,7 @@ def test_health():
     assert body["status"] == "ok"
     assert body["app"] == "zug-devs-hq"
     assert body["version"]
-    assert body["modules"] == ["gym", "food"]
+    assert body["modules"] == ["gym", "food", "wealth"]
 
 
 def test_gym_today_stub():

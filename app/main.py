@@ -16,6 +16,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.modules.food.routes import router as food_router
 from app.modules.gym.routes import router as gym_router
+from app.modules.wealth.routes import router as wealth_router
 
 logging.basicConfig(
     level=logging.INFO,
@@ -44,6 +45,7 @@ async def log_requests(request: Request, call_next):
 
 app.include_router(gym_router, prefix="/api/gym", tags=["gym"])
 app.include_router(food_router, prefix="/api/food", tags=["food"])
+app.include_router(wealth_router, prefix="/api/wealth", tags=["wealth"])
 
 
 @app.get("/api/health")
@@ -53,7 +55,7 @@ def health() -> dict:
         "status": "ok",
         "app": "zug-devs-hq",
         "version": VERSION,
-        "modules": ["gym", "food"],
+        "modules": ["gym", "food", "wealth"],
     }
 
 
