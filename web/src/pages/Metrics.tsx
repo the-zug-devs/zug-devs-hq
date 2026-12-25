@@ -1,0 +1,307 @@
+import { useMemo } from "react";
+import {
+  Area,
+  AreaChart,
+  CartesianGrid,
+  Line,
+  LineChart,
+  ReferenceLine,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+import { ChartContainer } from "@/components/ui/chart";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { cn } from "@/lib/utils";
+import { WEEKS, type MetricStatus } from "./metrics/sampleData";
+import { useMetrics } from "./metrics/useMetrics";
+
+const PILLARS = [
+  ["physical", "Physical Wealth"],
+  ["mental", "Mental Wealth"],
+  ["time", "Time Wealth"],
+  ["financial", "Financial Wealth"],
+  ["social", "Social Wealth"],
+] as const;
+
+function fmt(m: MetricStatus, v: number | null): string {
+  if (v == null) return "—";
+  if (m.unit === "USD") return `$${Math.round(v).toLocaleString()}`;
+  if (m.unit === "steps") return Math.round(v).toLocaleString();
+  if (m.metric_key === "sleep_avg_1w") {
+    const h = Math.floor(v);
+    return `${h}h${String(Math.round((v - h) * 60)).padStart(2, "0")}m`;
+  }
+  if (m.metric_key === "weight_change_1w")
+    return `${v > 0 ? "+" : ""}${v.toFixed(1)} lbs`;
+  const s = Number.isInteger(v) ? String(v) : v.toFixed(1);
+  return m.unit === "percent" ? `${s}%` : `${s} ${m.unit}`;
+}
+
+function statusAt(m: MetricStatus, week: string): boolean | null {
+  if (m.kind !== "metric" || m.target_value == null || !m.comparison)
+    return null;
+  const p = m.history.find((h) => h.week_start === week);
+  if (!p) return null;
+  return m.comparison === "gte"
+    ? p.value >= m.target_value
+    : m.comparison === "lte"
+      ? p.value <= m.target_value
+      : p.value === m.target_value;
+}
+
+function Sparkline({ m }: { m: MetricStatus }) {
+  if (m.history.length < 2)
+    return <span className="text-xs text-muted-foreground">not yet tracking</span>;
+  const color =
+    m.status === "behind" ? "#dc2626" : m.status === "on_track" ? "#16a34a" : "#737373";
+  return (
+    <LineChart width={104} height={34} data={m.history} aria-hidden>
+      <Line type="monotone" dataKey="value" stroke={color} strokeWidth={2} dot={false} />
+      {m.target_value != null && (
+        <ReferenceLine y={m.target_value} stroke="#a3a3a3" strokeDasharray="3 3" />
+      )}
+    </LineChart>
+  );
+}
+
+function Chip({ status }: { status: MetricStatus["status"] }) {
+  if (!status)
+    return (
+      <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
+        Not yet tracking
+      </span>
+    );
+  return (
+    <span
+      className={cn(
+        "rounded-full px-2 py-0.5 text-xs font-medium text-white",
+        status === "on_track" ? "bg-green-600" : "bg-red-600",
+      )}
+    >
+      {status === "on_track" ? "On track" : "Behind"}
+    </span>
+  );
+}
+
+function MetricRow({ m }: { m: MetricStatus }) {
+  return (
+    <div className="flex items-center gap-3 border-b py-2.5 last:border-0">
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-sm font-medium">{m.name}</p>
+        <p className="text-xs text-muted-foreground">
+          Current {fmt(m, m.latest_value)} · Target {fmt(m, m.target_value)}
+        </p>
+      </div>
+      <div className="hidden shrink-0 sm:block">
+        <Sparkline m={m} />
+      </div>
+      <Chip status={m.status} />
+    </div>
+  );
+}
+
+function GoalCard({ m }: { m: MetricStatus }) {
+  const cur = m.latest_value ?? 0;
+  const target = m.target_value ?? 0;
+  const prev = m.history[m.history.length - 2]?.value;
+  const change = prev == null ? null : cur - prev;
+  const toGo = Math.abs(target - cur);
+  const pct =
+    m.comparison === "gte"
+      ? Math.min(100, (cur / target) * 100)
+      : Math.min(100, (target / cur) * 100);
+  return (
+    <Card>
+      <CardHeader className="pb-2">
+        <CardTitle className="text-base">{m.name}</CardTitle>
+        <CardDescription>Goal — no verdict</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <p className="text-3xl font-bold tracking-tight">{fmt(m, cur)}</p>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Target {fmt(m, target)} · {fmt(m, toGo)} to go
+          {change != null && (
+            <>
+              {" "}· {change > 0 ? "+" : ""}
+              {m.unit === "USD"
+                ? `$${Math.round(change).toLocaleString()}`
+                : change.toFixed(1)}{" "}
+              since last week
+            </>
+          )}
+        </p>
+        <div className="mt-3 h-2 rounded-full bg-muted" aria-hidden>
+          <div className="h-2 rounded-full bg-primary" style={{ width: `${pct}%` }} />
+        </div>
+        <div className="mt-2">
+          <Sparkline m={m} />
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+export default function Metrics() {
+  const { data, isPending, error } = useMetrics();
+
+  const overall = useMemo(() => {
+    if (!data) return [];
+    return WEEKS.map((week) => {
+      const judged = data
+        .map((m) => statusAt(m, week))
+        .filter((s): s is boolean => s != null);
+      const on = judged.filter(Boolean).length;
+      return {
+        week: week.slice(5),
+        pct: judged.length ? Math.round((on / judged.length) * 100) : 0,
+        on,
+        judged: judged.length,
+      };
+    });
+  }, [data]);
+
+  if (isPending)
+    return (
+      <p className="text-muted-foreground" aria-live="polite">
+        Loading metrics…
+      </p>
+    );
+  if (error)
+    return <p role="alert">Could not load metrics: {error.message}</p>;
+  if (!data?.length) return <p>No metrics yet.</p>;
+
+  const scored = data.filter((m) => m.status != null);
+  const onTrack = scored.filter((m) => m.status === "on_track").length;
+  const behind = scored.length - onTrack;
+  const weekChange = overall[overall.length - 1].on - overall[overall.length - 2].on;
+  const goals = data.filter((m) => m.kind === "goal");
+  const trend = (key: string) =>
+    data.find((m) => m.metric_key === key)?.history.map((h) => ({
+      week: h.week_start.slice(5),
+      value: h.value,
+    })) ?? [];
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h2 className="text-2xl font-bold tracking-tight">
+          The Daily Martin Metrics
+        </h2>
+        <p className="text-sm text-muted-foreground">
+          Weekly Wealth Check · week of Dec 13, 2026 · sample data until
+          Lakebase is live
+        </p>
+      </div>
+
+      <div className="grid grid-cols-3 gap-3">
+        {[
+          ["On track", String(onTrack)],
+          ["Behind", String(behind)],
+          ["Week change", `${weekChange > 0 ? "+" : ""}${weekChange}`],
+        ].map(([label, value]) => (
+          <Card key={label}>
+            <CardContent className="py-4 text-center">
+              <p className="text-4xl font-bold tracking-tight">{value}</p>
+              <p className="mt-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                {label}
+              </p>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+
+      <section aria-label="Goals">
+        <h3 className="mb-3 text-lg font-semibold">Goals</h3>
+        <div className="grid gap-3 md:grid-cols-3">
+          {goals.map((m) => (
+            <GoalCard key={m.metric_key} m={m} />
+          ))}
+        </div>
+      </section>
+
+      <section aria-label="Achievement over time">
+        <h3 className="mb-3 text-lg font-semibold">Achievement over time</h3>
+        <div className="grid gap-3 lg:grid-cols-3">
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-base">% on track by week</CardTitle>
+              <CardDescription>Scored metrics only, binary status</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <ChartContainer config={{ pct: { label: "% on track", color: "#16a34a" } }} className="h-52">
+                <AreaChart data={overall}>
+                  <CartesianGrid vertical={false} />
+                  <XAxis dataKey="week" tickLine={false} axisLine={false} />
+                  <YAxis domain={[0, 100]} tickLine={false} axisLine={false} width={32} />
+                  <Tooltip formatter={(v) => [`${v}%`, "On track"]} />
+                  <Area type="monotone" dataKey="pct" stroke="var(--color-pct)" fill="var(--color-pct)" fillOpacity={0.2} />
+                </AreaChart>
+              </ChartContainer>
+            </CardContent>
+          </Card>
+          {(
+            [
+              ["net_worth", "Net worth trend", "#2563eb", (v: number) => `$${Math.round(v / 1000)}k`],
+              ["body_weight", "Body weight trend", "#9333ea", (v: number) => `${v}`],
+            ] as const
+          ).map(([key, title, color, tick]) => (
+            <Card key={key}>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-base">{title}</CardTitle>
+                <CardDescription>Last 12 weeks</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <ChartContainer config={{ value: { label: title, color } }} className="h-52">
+                  <LineChart data={trend(key)}>
+                    <CartesianGrid vertical={false} />
+                    <XAxis dataKey="week" tickLine={false} axisLine={false} />
+                    <YAxis domain={["auto", "auto"]} tickFormatter={tick} tickLine={false} axisLine={false} width={44} />
+                    <Tooltip />
+                    <Line type="monotone" dataKey="value" stroke="var(--color-value)" strokeWidth={2} dot={false} />
+                  </LineChart>
+                </ChartContainer>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      </section>
+
+      {PILLARS.map(([key, label]) => {
+        const rows = data.filter((m) => m.wealth === key && m.kind === "metric");
+        if (!rows.length) return null;
+        const judged = rows.filter((m) => m.status != null);
+        const on = judged.filter((m) => m.status === "on_track").length;
+        return (
+          <section key={key} aria-label={label}>
+            <div className="mb-1 flex items-baseline justify-between">
+              <h3 className="text-lg font-semibold">{label}</h3>
+              <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                {judged.length ? `${on}/${judged.length} on track` : "not yet tracking"}
+              </span>
+            </div>
+            <div className="mb-3 h-1 rounded-full bg-muted" aria-hidden>
+              <div
+                className="h-1 rounded-full bg-green-600"
+                style={{ width: judged.length ? `${(on / judged.length) * 100}%` : "0%" }}
+              />
+            </div>
+            <Card>
+              <CardContent className="py-1">
+                {rows.map((m) => (
+                  <MetricRow key={m.metric_key} m={m} />
+                ))}
+              </CardContent>
+            </Card>
+          </section>
+        );
+      })}
+    </div>
+  );
+}

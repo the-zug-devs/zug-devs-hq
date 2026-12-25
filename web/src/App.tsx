@@ -1,4 +1,4 @@
-import { Dumbbell, Refrigerator } from "lucide-react";
+import { ChartColumn, Dumbbell, Refrigerator } from "lucide-react";
 import {
   Link,
   NavLink,
@@ -11,10 +11,12 @@ import ErrorBoundary from "@/components/ErrorBoundary";
 import { Button } from "@/components/ui/button";
 import Food from "./pages/Food";
 import Gym from "./pages/Gym";
+import Metrics from "./pages/Metrics";
 
 const PAGES = [
   { to: "/gym", label: "Gym", icon: Dumbbell },
   { to: "/food", label: "Food", icon: Refrigerator },
+  { to: "/metrics", label: "Metrics", icon: ChartColumn },
 ];
 
 function NotFound() {
@@ -65,7 +67,7 @@ function ToolNav() {
 
 export default function App() {
   return (
-    <div className="mx-auto max-w-3xl px-4 py-8">
+    <div className="mx-auto max-w-6xl px-4 py-8">
       <header className="mb-6">
         <h1 className="text-3xl font-bold tracking-tight">Zug Devs HQ</h1>
         <ToolNav />
@@ -76,6 +78,7 @@ export default function App() {
             <Route path="/" element={<Navigate to="/gym" replace />} />
             <Route path="/gym" element={<Gym />} />
             <Route path="/food" element={<Food />} />
+            <Route path="/metrics" element={<Metrics />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </ErrorBoundary>
