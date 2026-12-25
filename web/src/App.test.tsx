@@ -28,6 +28,30 @@ describe("App shell", () => {
     expect(await screen.findByText(/today: leg day/i)).toBeInTheDocument();
   });
 
+  it("nav links carry plain class strings, active differs from inactive", async () => {
+    // Regression: Button asChild (Radix Slot) stringifies a function
+    // className instead of calling it, which left the nav white-on-white.
+    mockFetchJson(BRIEF);
+    renderWithQuery(<App />, "/gym");
+    const gym = screen.getByRole("link", { name: /gym/i });
+    const food = screen.getByRole("link", { name: /food/i });
+    for (const link of [gym, food]) {
+      const classes = link.getAttribute("class") ?? "";
+      // No function-source tokens may leak into the class attribute.
+      expect(classes).not.toMatch(/isActive|=>|function|\(|\)|\{|\}/);
+      for (const token of classes.split(/\s+/).filter(Boolean)) {
+        expect(token).toMatch(/^[a-zA-Z0-9\-_:\/.\[\]%&]+$/);
+      }
+    }
+    // Active link is visibly styled; inactive is not styled the same.
+    expect(gym.className).toContain("bg-primary");
+    expect(gym.className).toContain("text-primary-foreground");
+    expect(food.className).not.toContain("bg-primary");
+    expect(food.className).toContain("text-foreground");
+    expect(gym.className).not.toBe(food.className);
+    expect(await screen.findByText(/today: leg day/i)).toBeInTheDocument();
+  });
+
   it("redirects home to the gym page", async () => {
     mockFetchJson(BRIEF);
     renderWithQuery(<App />, "/");

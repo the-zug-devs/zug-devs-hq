@@ -1,5 +1,12 @@
 import { Dumbbell, Refrigerator } from "lucide-react";
-import { Link, NavLink, Navigate, Route, Routes } from "react-router-dom";
+import {
+  Link,
+  NavLink,
+  Navigate,
+  Route,
+  Routes,
+  useLocation,
+} from "react-router-dom";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { Button } from "@/components/ui/button";
 import Food from "./pages/Food";
@@ -25,28 +32,43 @@ function NotFound() {
   );
 }
 
+function ToolNav() {
+  // Compute active state ourselves and pass plain string classNames.
+  // Button asChild (Radix Slot) merges className by string concatenation,
+  // so NavLink's function className would be stringified into the DOM
+  // class attribute instead of being called — breaking the active styles
+  // and leaving the nav invisible (white-on-white).
+  const { pathname } = useLocation();
+  return (
+    <nav className="mt-4 flex gap-2" aria-label="Tools">
+      {PAGES.map(({ to, label, icon: Icon }) => {
+        const isActive = pathname === to || pathname.startsWith(`${to}/`);
+        return (
+          <Button key={to} asChild variant="ghost" size="sm">
+            <NavLink
+              to={to}
+              className={
+                isActive
+                  ? "bg-primary text-primary-foreground shadow hover:bg-primary/90 hover:text-primary-foreground"
+                  : "text-foreground"
+              }
+            >
+              <Icon />
+              {label}
+            </NavLink>
+          </Button>
+        );
+      })}
+    </nav>
+  );
+}
+
 export default function App() {
   return (
     <div className="mx-auto max-w-3xl px-4 py-8">
       <header className="mb-6">
         <h1 className="text-3xl font-bold tracking-tight">Zug Devs HQ</h1>
-        <nav className="mt-4 flex gap-2" aria-label="Tools">
-          {PAGES.map(({ to, label, icon: Icon }) => (
-            <Button key={to} asChild variant="ghost" size="sm">
-              <NavLink
-                to={to}
-                className={({ isActive }) =>
-                  isActive
-                    ? "bg-primary text-primary-foreground shadow hover:bg-primary/90"
-                    : undefined
-                }
-              >
-                <Icon />
-                {label}
-              </NavLink>
-            </Button>
-          ))}
-        </nav>
+        <ToolNav />
       </header>
       <main>
         <ErrorBoundary>
