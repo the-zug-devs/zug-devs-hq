@@ -95,7 +95,7 @@ Commit `openapi.json` and `web/src/lib/api-types.ts` with the change.
 
 Infrastructure (the app resource, Lakebase project, permissions) is managed
 with Terraform in the companion repo,
-[zug-dev-infra](https://github.com/the-zug-devs/zug-dev-infra).
+[zug-devs-infra](https://github.com/the-zug-devs/zug-devs-infra).
 
 ## Local development
 

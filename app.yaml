@@ -10,7 +10,7 @@ command:
 
 env:
   # Lakebase/Postgres settings are injected by the app's resource binding
-  # (see zug-dev-infra). ZUG_API_KEY must be set as an app secret/env var
+  # (see zug-devs-infra). ZUG_API_KEY must be set as an app secret/env var
   # in the workspace — writes fail closed until it exists. No secrets in
   # this file.
   - name: APP_ENV
