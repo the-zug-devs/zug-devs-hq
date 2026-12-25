@@ -64,7 +64,7 @@ function Sparkline({ m }: { m: MetricStatus }) {
   return (
     <LineChart width={104} height={34} data={m.history} aria-hidden>
       <Line type="monotone" dataKey="value" stroke={color} strokeWidth={2} dot={false} />
-      {m.target_value != null && (
+      {m.kind === "metric" && m.target_value != null && (
         <ReferenceLine y={m.target_value} stroke="#a3a3a3" strokeDasharray="3 3" />
       )}
     </LineChart>
@@ -94,7 +94,7 @@ function MetricRow({ m }: { m: MetricStatus }) {
   return (
     <div className="flex items-center gap-3 border-b py-2.5 last:border-0">
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium">{m.name}</p>
+        <p className="text-sm font-medium">{m.name}</p>
         <p className="text-xs text-muted-foreground">
           Current {fmt(m, m.latest_value)} · Target {fmt(m, m.target_value)}
         </p>
