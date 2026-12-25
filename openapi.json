@@ -223,18 +223,22 @@
         "properties": {
           "name": {
             "type": "string",
+            "minLength": 1,
             "title": "Name"
           },
           "quantity": {
             "type": "number",
+            "minimum": 0.0,
             "title": "Quantity"
           },
           "unit": {
             "type": "string",
+            "minLength": 1,
             "title": "Unit"
           },
           "idempotency_key": {
             "type": "string",
+            "minLength": 1,
             "title": "Idempotency Key",
             "description": "Client-supplied dedupe key"
           },
@@ -418,6 +422,7 @@
           },
           "idempotency_key": {
             "type": "string",
+            "minLength": 1,
             "title": "Idempotency Key",
             "description": "Client-supplied dedupe key"
           },

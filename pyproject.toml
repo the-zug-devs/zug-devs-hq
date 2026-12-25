@@ -15,6 +15,7 @@ dev = [
     "pytest==9.2.0",
     "httpx==0.29.0",
     "ruff==0.17.8",
+    "pytest-cov==7.1.0",
 ]
 
 [tool.ruff]
@@ -27,3 +28,13 @@ select = ["E", "F", "I", "UP", "B"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+
+[tool.coverage.run]
+source = ["app"]
+branch = true
+
+[tool.coverage.report]
+# Gate enforced in CI via --cov-fail-under; kept here so a bare
+# `pytest --cov` locally applies the same bar.
+fail_under = 90
+show_missing = true

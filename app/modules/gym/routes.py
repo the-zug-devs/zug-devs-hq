@@ -54,7 +54,7 @@ class TodayBrief(BaseModel):
 
 class SessionLog(BaseModel):
     workout: WorkoutType
-    idempotency_key: str = Field(description="Client-supplied dedupe key")
+    idempotency_key: str = Field(min_length=1, description="Client-supplied dedupe key")
     completed: bool = True
     notes: str | None = None
     # TODO: per-lift actuals (weight, sets, reps, can_do) once the

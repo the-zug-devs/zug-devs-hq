@@ -1,0 +1,8 @@
+# Pinned dev/test dependencies for CI. Mirror of the [dependency-groups]
+# dev group in pyproject.toml plus runtime requirements — keep in sync.
+# CI installs exactly this file so test runs are reproducible.
+-r app/requirements.txt
+pytest==9.2.0
+pytest-cov==7.1.0
+httpx==0.29.0
+ruff==0.17.8

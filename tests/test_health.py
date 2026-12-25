@@ -79,13 +79,44 @@ def test_write_validation(monkeypatch):
     assert bad.status_code == 422
 
 
-@pytest.mark.parametrize("path", ["/gym", "/food", "/no-such-page"])
-def test_spa_fallback(path):
-    # Only meaningful when web/dist exists (CI builds it after tests,
-    # so locally this exercises the built front end when present).
-    response = client.get(path)
-    assert response.status_code in (200, 404)
+# SPA fallback behavior is covered exactly in tests/test_spa.py against
+# a fixture dist, so it runs identically in CI (no web/dist) and locally.
 
 
 def test_unknown_api_path_is_404():
     assert client.get("/api/nope").status_code == 404
+
+
+def test_food_count_accepted_with_key(monkeypatch):
+    monkeypatch.setenv("ZUG_API_KEY", "test-key")
+    ok = client.post(
+        "/api/food/counts", json=COUNT, headers={"X-API-Key": "test-key"}
+    )
+    assert ok.status_code == 202
+    assert ok.json()["accepted"] is True
+    assert ok.json()["name"] == "eggs"
+
+
+@pytest.mark.parametrize(
+    "path,payload",
+    [
+        # Missing required fields.
+        ("/api/gym/sessions", {"workout": "leg"}),
+        ("/api/food/counts", {"name": "eggs", "quantity": 12}),
+        # Empty idempotency keys are rejected on both writes.
+        ("/api/gym/sessions", {"workout": "leg", "idempotency_key": ""}),
+        (
+            "/api/food/counts",
+            {**COUNT, "idempotency_key": ""},
+        ),
+        # Negative quantity / empty name are nonsense counts.
+        ("/api/food/counts", {**COUNT, "quantity": -1}),
+        ("/api/food/counts", {**COUNT, "name": ""}),
+    ],
+)
+def test_write_validation_parity(monkeypatch, path, payload):
+    monkeypatch.setenv("ZUG_API_KEY", "test-key")
+    response = client.post(
+        path, json=payload, headers={"X-API-Key": "test-key"}
+    )
+    assert response.status_code == 422

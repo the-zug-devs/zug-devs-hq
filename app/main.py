@@ -57,25 +57,36 @@ def health() -> dict:
     }
 
 
-# Serve the built front end if it exists (production / Databricks Apps).
-# In local dev, Vite serves the front end and proxies /api here instead.
-# SPA fallback: non-API paths return index.html so client-side routes
-# like /gym survive a refresh; unknown /api paths stay honest 404s.
-_dist = Path(__file__).resolve().parent.parent / "web" / "dist"
-if _dist.is_dir():
-    _assets = _dist / "assets"
-    if _assets.is_dir():
-        app.mount("/assets", StaticFiles(directory=_assets), name="assets")
+def register_spa(target: FastAPI, dist: Path) -> None:
+    """Serve the built front end from ``dist`` on ``target``.
 
-    @app.get("/{full_path:path}", include_in_schema=False)
+    SPA fallback: non-API paths return index.html so client-side routes
+    like /gym survive a refresh; unknown /api paths stay honest 404s;
+    real files in dist (favicon, etc.) are served as-is, but path
+    traversal outside dist never is. Extracted as a function so tests
+    can register it against a fixture dist — CI has no web/dist when
+    the Python job runs.
+    """
+    assets = dist / "assets"
+    if assets.is_dir():
+        target.mount("/assets", StaticFiles(directory=assets), name="assets")
+
+    @target.get("/{full_path:path}", include_in_schema=False)
     def spa_fallback(full_path: str) -> FileResponse:
         if full_path.startswith("api/"):
             raise HTTPException(status_code=404, detail="Not found")
-        candidate = (_dist / full_path).resolve()
+        candidate = (dist / full_path).resolve()
         if (
             full_path
             and candidate.is_file()
-            and candidate.is_relative_to(_dist.resolve())
+            and candidate.is_relative_to(dist.resolve())
         ):
             return FileResponse(candidate)
-        return FileResponse(_dist / "index.html")
+        return FileResponse(dist / "index.html")
+
+
+# Serve the built front end if it exists (production / Databricks Apps).
+# In local dev, Vite serves the front end and proxies /api here instead.
+_dist = Path(__file__).resolve().parent.parent / "web" / "dist"
+if _dist.is_dir():
+    register_spa(app, _dist)

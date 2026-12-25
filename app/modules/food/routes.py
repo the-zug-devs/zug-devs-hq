@@ -34,10 +34,12 @@ class Inventory(BaseModel):
 
 
 class CountUpdate(BaseModel):
-    name: str
-    quantity: float
-    unit: str
-    idempotency_key: str = Field(description="Client-supplied dedupe key")
+    name: str = Field(min_length=1)
+    quantity: float = Field(ge=0)
+    unit: str = Field(min_length=1)
+    idempotency_key: str = Field(
+        min_length=1, description="Client-supplied dedupe key"
+    )
     note: str | None = None
 
 
