@@ -29,61 +29,56 @@ and stand as a public portfolio piece.
   The ERD ([docs/erd.md](docs/erd.md)) is generated from the models;
   CI fails if it is stale. Connection settings come from environment
   variables; no secrets in code.
-- **Push-in data design.** The app runs on Databricks Free Edition, where
-  outbound internet is restricted to a limited set of trusted domains. So the
-  app does not pull from external services at request time. Data is pushed in
-  through authenticated API endpoints (by the owner, an assistant, or a
-  scheduled GitHub Actions job), and the app serves what it holds.
+- **Push-in data design.** The app does not pull from external services
+  at request time. Data is pushed in through authenticated API
+  endpoints (by the owner, an assistant, or a scheduled GitHub Actions
+  job), and the app serves what it holds. (Born of Free Edition's
+  restricted egress; kept because it is simpler and safer.)
 
-## Hosting: Databricks Free Edition, honestly
+## Hosting: Azure Container Apps + paid Lakebase
 
-Deployed as a Databricks App on Free Edition. The known prices of free,
-accepted up front:
+Target architecture, decided 2026-12-25 — full reasoning, diagram,
+and costs in [docs/architecture.md](docs/architecture.md):
 
-- Apps auto-stop 24 hours after being started, updated, or redeployed, and
-  must be restarted. A scheduled GitHub Actions `bundle run` can wake the
-  app each morning; that is a workaround, not a guarantee.
-- Daily fair-use quota: exceed it and compute shuts down for the rest of the
-  day. Data survives.
-- Serverless only, restricted outbound internet (see push-in design above).
-- No account console or account-level APIs, so the documented OIDC
-  federation path for CI/CD is unavailable. GitHub Actions authenticates
-  with a stored credential (service-principal OAuth secret or PAT) in
-  GitHub secrets.
-- Non-commercial use only, and Databricks reserves the right to train on
-  Free Edition data — so nothing financial or medical lives here. Gym
-  weights and food counts are the right sensitivity level.
-
-The app is kept portable (standard FastAPI, standard Postgres) so moving to
-another host later is a redeploy, not a rewrite.
+- **App tier: Azure Container Apps** (Consumption, scale-to-zero,
+  ~$0 inside the free grant). One container: FastAPI serving the API
+  and the built front end (`Dockerfile`).
+- **Data tier: paid Lakebase** in an Azure Databricks workspace
+  (Premium). Paid tiers exclude training on customer data, so real
+  wealth/health values may live there. Databricks Free Edition
+  reserves training rights — it is a sandbox for experiments only,
+  and the bundle files in this repo (`databricks.yml`, `app.yaml`)
+  are that experiment, not the production deploy path.
+- **Why not Databricks Apps:** no idle auto-stop for code-first apps;
+  an idle Medium app bills ~$150/month. Scale-to-zero exists only in
+  Beta for Genie App Builder micro-apps. If that runtime opens to
+  code-first apps, migrating back is a redeploy — see the migration
+  path in the architecture doc.
+- **Infrastructure:** Terraform in
+  [zug-devs-infra](https://github.com/the-zug-devs/zug-devs-infra),
+  plan → show → approve → apply.
 
 ## Deploy flow
 
-Push to `main` → GitHub Actions runs CI (Python tests, web typecheck/build)
-→ deploy workflow installs the Databricks CLI and runs:
-
-```text
-databricks bundle validate
-databricks bundle deploy
-databricks bundle run zug-devs-hq   # deploy alone does not restart the app
-```
-
-Required GitHub secrets: `DATABRICKS_HOST` (workspace URL) and
-`DATABRICKS_TOKEN`. Until they are set, the deploy workflow skips with a
-notice so CI stays green. Deploy runs only after CI passes on `main`
-(`workflow_run`), and a scheduled wake-up workflow restarts the app each
-morning against the 24-hour auto-stop.
+Push to `main` → CI (backend tests + coverage gate, front-end tests,
+typecheck, build; any failure fails CI) → deploy workflow builds the
+Docker image, pushes it to GHCR, runs Alembic migrations against
+Lakebase, and rolls a new Container Apps revision
+(`az containerapp update`). Terraform owns the app's shape and ignores
+the live image tag. Until the Azure OIDC variables are configured,
+the deploy workflow skips with a notice so CI stays green.
 
 ## Write authentication
 
 All `POST` endpoints require an `X-API-Key` header matching the
 `ZUG_API_KEY` environment variable, compared in constant time. Writes
 **fail closed**: if `ZUG_API_KEY` is unset, every write is refused with
-503. Set the key as a Databricks app secret / environment variable in
-the workspace (and in the caller's secret store) — never commit it.
-Generate one with e.g. `openssl rand -hex 32`. Reads (`GET`) currently
-rely on Databricks Apps workspace authentication; whether they need
-more is an open decision, noted here so it is made deliberately.
+503. Set the key as a Container Apps secret via Terraform's sensitive
+`zug_api_key` variable (and in the caller's secret store) — never
+commit it.
+Generate one with e.g. `openssl rand -hex 32`. Reads (`GET`) are currently unauthenticated on the public Container
+Apps endpoint; whether they need Entra ID in front of ACA is an open
+decision, noted here so it is made deliberately.
 
 ## API types
 
@@ -139,8 +134,8 @@ ruff check app tests scripts
 3. **Wealth metrics**: EAV + SCD2 schema in Lakebase — see
    [docs/wealth-schema.md](docs/wealth-schema.md). Formula stored as
    descriptive text + structured fields, weekly raw values; both
-   decisions revisitable. Sensitivity: see the note in that doc before
-   seeding real financial/health values on Free Edition.
+   decisions revisitable. Real values seed only into paid Lakebase,
+   never Free Edition (training-on-data clause).
 4. Later modules as they earn their place: cards, poker.
 
 ## Layout
@@ -158,9 +153,11 @@ web/
     App.tsx          shell + navigation
     pages/Gym.tsx
     pages/Food.tsx
-databricks.yml       bundle declaring the one app resource
-app.yaml             Databricks Apps run command
-.github/workflows/   ci.yml, deploy.yml, wake.yml
+Dockerfile           one container: FastAPI + built front end (ACA)
+docs/architecture.md target architecture + decision record
+databricks.yml       Free Edition bundle (experimental, not prod)
+app.yaml             Databricks Apps run command (experimental)
+.github/workflows/   ci.yml, deploy.yml (ACA), wake.yml (Free Ed. only)
 tests/               pytest
 pyproject.toml       ruff + pytest config, pinned dependencies
 openapi.json         exported API schema (source for TS types)
