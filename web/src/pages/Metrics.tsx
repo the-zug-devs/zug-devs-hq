@@ -156,7 +156,7 @@ function GoalCard({ m }: { m: MetricStatus }) {
             </>
           )}
         </p>
-        <div className="mt-3 h-2 rounded-full bg-muted" aria-hidden>
+        <div className="mt-3 h-2 rounded-full bg-progress-track" aria-hidden>
           <div className="h-2 rounded-full bg-primary" style={{ width: `${pct}%` }} />
         </div>
         <div className="mt-2">
@@ -221,13 +221,19 @@ export default function Metrics() {
 
       <div className="grid grid-cols-3 gap-3">
         {[
-          ["On track", String(onTrack)],
-          ["Behind", String(behind)],
-          ["Week change", `${weekChange > 0 ? "+" : ""}${weekChange}`],
-        ].map(([label, value]) => (
+          ["On track", String(onTrack), "text-positive"],
+          ["Behind", String(behind), "text-negative"],
+          [
+            "Week change",
+            `${weekChange > 0 ? "+" : ""}${weekChange}`,
+            "text-accent-brass",
+          ],
+        ].map(([label, value, color]) => (
           <Card key={label}>
             <CardContent className="py-4 text-center">
-              <p className="text-4xl font-bold tracking-tight">{value}</p>
+              <p className={`text-4xl font-bold tracking-tight ${color}`}>
+                {value}
+              </p>
               <p className="mt-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">
                 {label}
               </p>
@@ -305,9 +311,9 @@ export default function Metrics() {
                 {judged.length ? `${on}/${judged.length} on track` : "not yet tracking"}
               </span>
             </div>
-            <div className="mb-3 h-1 rounded-full bg-muted" aria-hidden>
+            <div className="mb-3 h-1 rounded-full bg-progress-track" aria-hidden>
               <div
-                className="h-1 rounded-full bg-positive"
+                className="h-1 rounded-full bg-accent-brass"
                 style={{ width: judged.length ? `${(on / judged.length) * 100}%` : "0%" }}
               />
             </div>

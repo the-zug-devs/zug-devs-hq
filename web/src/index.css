@@ -12,8 +12,9 @@
  * Split palette (Martin's choice, Dec 25, 2026): light mode is
  * "Bavarian Ledger" — parchment, oxblood, gilt; dark mode is
  * "Verdigris Night" — green-black, verdigris, brass. The gilt/brass
- * thread carries across the toggle. Red/negative is reserved for
- * negative/behind states only — it is never a primary or button color.
+ * thread carries across the toggle. Status semantics are clear green
+ * (positive) / clear red (negative) in both modes; red is reserved
+ * for negative/behind states only — never a primary or button color.
  */
 :root {
   color-scheme: light;
@@ -28,18 +29,19 @@
   --secondary-foreground: #3b2f2f;
   --muted: #ede3cc;
   --muted-foreground: #6b5d52;
-  --accent: #ede3cc;
+  --accent: #e7d9b8;
   --accent-foreground: #5c2e2e; /* oxblood */
   --accent-brass: #9c7214; /* gilt, deepened for contrast (3.8:1 on parchment) */
   --border: #e0d5b8;
-  --input: #e0d5b8;
+  --input: #a8935f;
   --ring: #9c7214; /* gilt, deepened */
-  --positive: #5c2e2e; /* oxblood: on-track */
+  --positive: #1e6b45; /* bottle green: on-track (green/red semantics) */
   --positive-foreground: #f5efe0;
-  --negative: #9b2226; /* behind/negative only */
+  --negative: #c1272d; /* clear red: behind/negative only */
   --negative-foreground: #f5efe0;
   --chart-1: #5c2e2e; /* oxblood */
   --chart-2: #9c7214; /* gilt, deepened for line contrast */
+  --progress-track: #e3d5b4;
 }
 
 .dark {
@@ -54,18 +56,19 @@
   --secondary-foreground: #e6f0e9;
   --muted: #1b332b;
   --muted-foreground: #9db8ab;
-  --accent: #1b332b;
+  --accent: #224237;
   --accent-foreground: #e6f0e9;
   --accent-brass: #c6a15b; /* brass */
   --border: #24473c;
-  --input: #24473c;
+  --input: #3d6b5c;
   --ring: #43aa8b; /* verdigris */
-  --positive: #43aa8b; /* verdigris: on-track */
+  --positive: #3ecf8e; /* clear green: on-track (green/red semantics) */
   --positive-foreground: #0c1a17;
-  --negative: #e76f51; /* behind/negative only */
+  --negative: #ff6b5b; /* clear red: behind/negative only */
   --negative-foreground: #0c1a17;
   --chart-1: #43aa8b; /* verdigris */
   --chart-2: #c6a15b; /* brass */
+  --progress-track: #24473c;
 }
 
 @theme inline {
@@ -94,6 +97,7 @@
   --color-negative-foreground: var(--negative-foreground);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
+  --color-progress-track: var(--progress-track);
 }
 
 @layer base {
@@ -103,5 +107,39 @@
   body {
     @apply bg-background text-foreground antialiased;
     font-family: system-ui, sans-serif;
+  }
+}
+
+/* Print always uses the Ledger light tokens, whatever the screen mode:
+   browsers drop backgrounds when printing, so dark-mode near-white text
+   would vanish on paper. */
+@media print {
+  :root,
+  .dark {
+  color-scheme: light;
+  --radius: 0.625rem;
+  --background: #f5efe0; /* parchment */
+  --foreground: #3b2f2f;
+  --card: #fffdf6; /* surface */
+  --card-foreground: #3b2f2f;
+  --primary: #5c2e2e; /* oxblood */
+  --primary-foreground: #f5efe0; /* parchment */
+  --secondary: #ede3cc;
+  --secondary-foreground: #3b2f2f;
+  --muted: #ede3cc;
+  --muted-foreground: #6b5d52;
+  --accent: #e7d9b8;
+  --accent-foreground: #5c2e2e; /* oxblood */
+  --accent-brass: #9c7214; /* gilt, deepened for contrast (3.8:1 on parchment) */
+  --border: #e0d5b8;
+  --input: #a8935f;
+  --ring: #9c7214; /* gilt, deepened */
+  --positive: #1e6b45; /* bottle green: on-track (green/red semantics) */
+  --positive-foreground: #f5efe0;
+  --negative: #c1272d; /* clear red: behind/negative only */
+  --negative-foreground: #f5efe0;
+  --chart-1: #5c2e2e; /* oxblood */
+  --chart-2: #9c7214; /* gilt, deepened for line contrast */
+  --progress-track: #e3d5b4;
   }
 }
