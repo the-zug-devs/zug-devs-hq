@@ -9,61 +9,63 @@
  * negative / chart). A palette swap is a variable change here only:
  * components and charts reference these tokens, never raw colors.
  *
- * Current treatment: cream/ink in light, ink/cream in dark, brass as
- * the accent. Signal red is reserved for negative/behind states only —
- * it is never a primary or button color.
+ * Split palette (Martin's choice, Dec 25, 2026): light mode is
+ * "Bavarian Ledger" — parchment, oxblood, gilt; dark mode is
+ * "Verdigris Night" — green-black, verdigris, brass. The gilt/brass
+ * thread carries across the toggle. Red/negative is reserved for
+ * negative/behind states only — it is never a primary or button color.
  */
 :root {
   color-scheme: light;
   --radius: 0.625rem;
-  --background: #f7f3ea; /* cream */
-  --foreground: #1a2332; /* ink */
-  --card: #fffdf8; /* surface */
-  --card-foreground: #1a2332;
-  --primary: #1a2332; /* ink */
-  --primary-foreground: #f7f3ea; /* cream */
-  --secondary: #ece5d3;
-  --secondary-foreground: #1a2332;
-  --muted: #ece5d3;
-  --muted-foreground: #5b6472;
-  --accent: #ece5d3;
-  --accent-foreground: #1a2332;
-  --accent-brass: #b08d57;
-  --border: #ddd3bc;
-  --input: #ddd3bc;
-  --ring: #b08d57;
-  --positive: #15803d;
-  --positive-foreground: #ffffff;
-  --negative: #c0392b; /* signal red: behind/negative only */
-  --negative-foreground: #ffffff;
-  --chart-1: #2563eb;
-  --chart-2: #9333ea;
+  --background: #f5efe0; /* parchment */
+  --foreground: #3b2f2f;
+  --card: #fffdf6; /* surface */
+  --card-foreground: #3b2f2f;
+  --primary: #5c2e2e; /* oxblood */
+  --primary-foreground: #f5efe0; /* parchment */
+  --secondary: #ede3cc;
+  --secondary-foreground: #3b2f2f;
+  --muted: #ede3cc;
+  --muted-foreground: #6b5d52;
+  --accent: #ede3cc;
+  --accent-foreground: #5c2e2e; /* oxblood */
+  --accent-brass: #c9a227; /* gilt */
+  --border: #e0d5b8;
+  --input: #e0d5b8;
+  --ring: #c9a227; /* gilt */
+  --positive: #5c2e2e; /* oxblood: on-track */
+  --positive-foreground: #f5efe0;
+  --negative: #9b2226; /* behind/negative only */
+  --negative-foreground: #f5efe0;
+  --chart-1: #5c2e2e; /* oxblood */
+  --chart-2: #b08a1e; /* gilt, deepened for line contrast */
 }
 
 .dark {
   color-scheme: dark;
-  --background: #1a2332; /* ink */
-  --foreground: #f7f3ea; /* cream */
-  --card: #232f42; /* surface */
-  --card-foreground: #f7f3ea;
-  --primary: #f7f3ea; /* cream */
-  --primary-foreground: #1a2332; /* ink */
-  --secondary: #2c3a50;
-  --secondary-foreground: #f7f3ea;
-  --muted: #2c3a50;
-  --muted-foreground: #a8b0bd;
-  --accent: #2c3a50;
-  --accent-foreground: #f7f3ea;
-  --accent-brass: #c9a86a;
-  --border: #3a4a63;
-  --input: #3a4a63;
-  --ring: #c9a86a;
-  --positive: #4ade80;
-  --positive-foreground: #10231a;
-  --negative: #f87171; /* signal red, brightened for dark */
-  --negative-foreground: #2b0f0c;
-  --chart-1: #60a5fa;
-  --chart-2: #c084fc;
+  --background: #0c1a17; /* green-black */
+  --foreground: #e6f0e9;
+  --card: #132620; /* surface */
+  --card-foreground: #e6f0e9;
+  --primary: #43aa8b; /* verdigris */
+  --primary-foreground: #0c1a17;
+  --secondary: #1b332b;
+  --secondary-foreground: #e6f0e9;
+  --muted: #1b332b;
+  --muted-foreground: #9db8ab;
+  --accent: #1b332b;
+  --accent-foreground: #e6f0e9;
+  --accent-brass: #c6a15b; /* brass */
+  --border: #24473c;
+  --input: #24473c;
+  --ring: #43aa8b; /* verdigris */
+  --positive: #43aa8b; /* verdigris: on-track */
+  --positive-foreground: #0c1a17;
+  --negative: #e76f51; /* behind/negative only */
+  --negative-foreground: #0c1a17;
+  --chart-1: #43aa8b; /* verdigris */
+  --chart-2: #c6a15b; /* brass */
 }
 
 @theme inline {
