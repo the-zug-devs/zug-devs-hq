@@ -215,3 +215,8 @@ tests/               pytest
 pyproject.toml       ruff + pytest config, pinned dependencies
 openapi.json         exported API schema (source for TS types)
 ```
+
+## License
+
+Code MIT; crest and brand assets reserved. See [LICENSE](LICENSE)
+and [NOTICE](NOTICE).
