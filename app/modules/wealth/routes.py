@@ -17,7 +17,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.auth import require_wealth_read, require_wealth_write
+from app.auth import AuthContext, resolve_user, wealth_auth
 from app.db import get_session as _get_session
 from app.modules.wealth.derive import derive_value, due_date
 from app.modules.wealth.models import (
@@ -155,20 +155,22 @@ def _sunday(d: date) -> date:
     return d - timedelta(days=(d.weekday() + 1) % 7)
 
 
-def _raw_by_key(session):
+def _raw_by_key(session, user_id: int):
     events: dict[str, list[datetime]] = {}
-    for e in session.scalars(select(MetricEvent)).all():
+    for e in session.scalars(select(MetricEvent).where(
+            MetricEvent.user_id == user_id)).all():
         events.setdefault(e.metric_key, []).append(e.occurred_at)
     readings: dict[str, list[tuple[datetime, float]]] = {}
-    for r in session.scalars(select(MetricReading)).all():
+    for r in session.scalars(select(MetricReading).where(
+            MetricReading.user_id == user_id)).all():
         readings.setdefault(r.metric_key, []).append(
             (r.measured_at, float(r.value)))
     return events, readings
 
 
-@router.get("/metrics", response_model=list[MetricStatus],
-            dependencies=[Depends(require_wealth_read)])
+@router.get("/metrics", response_model=list[MetricStatus])
 def list_metrics(session: SessionDep,
+                 auth: Annotated[AuthContext, Depends(wealth_auth(False))],
                  in_paper: bool | None = None) -> list[MetricStatus]:
     """Current definitions with judgment derived from the raw layer.
 
@@ -180,7 +182,8 @@ def list_metrics(session: SessionDep,
         stmt = stmt.where(MetricDefinition.in_paper == in_paper)
     defs = session.scalars(
         stmt.order_by(MetricDefinition.wealth, MetricDefinition.name)).all()
-    events, readings = _raw_by_key(session)
+    user = resolve_user(session, auth)
+    events, readings = _raw_by_key(session, user.id)
     now = datetime.now(UTC)
     out = []
     for d in defs:
@@ -204,9 +207,10 @@ def list_metrics(session: SessionDep,
     return out
 
 
-@router.get("/metrics/{key}/history", response_model=list[HistoryPoint],
-            dependencies=[Depends(require_wealth_read)])
-def history(key: str, session: SessionDep) -> list[HistoryPoint]:
+@router.get("/metrics/{key}/history", response_model=list[HistoryPoint])
+def history(key: str, session: SessionDep,
+            auth: Annotated[AuthContext, Depends(wealth_auth(False))],
+            ) -> list[HistoryPoint]:
     """Weekly judged series derived from raw events/readings.
 
     Each point judges the definition version valid that week, as of
@@ -218,10 +222,13 @@ def history(key: str, session: SessionDep) -> list[HistoryPoint]:
         .order_by(MetricDefinition.valid_from)).all()
     if not defs:
         return []
+    user = resolve_user(session, auth)
     events = [e.occurred_at for e in session.scalars(
-        select(MetricEvent).where(MetricEvent.metric_key == key)).all()]
+        select(MetricEvent).where(MetricEvent.metric_key == key,
+                                  MetricEvent.user_id == user.id)).all()]
     readings = [(r.measured_at, float(r.value)) for r in session.scalars(
-        select(MetricReading).where(MetricReading.metric_key == key)).all()]
+        select(MetricReading).where(MetricReading.metric_key == key,
+                                    MetricReading.user_id == user.id)).all()]
     stamps = list(events) + [t for t, _ in readings]
     if not stamps:
         return []
@@ -256,16 +263,18 @@ def _require_known(session, metric_key: str) -> None:
                  "create a definition before posting raw data.")
 
 
-@router.post("/events", status_code=202,
-             dependencies=[Depends(require_wealth_write)])
-def upsert_event(e: EventIn, session: SessionDep) -> dict:
-    """Idempotent upsert on (metric_key, occurred_at, source)."""
+@router.post("/events", status_code=202)
+def upsert_event(e: EventIn, session: SessionDep,
+                 auth: Annotated[AuthContext, Depends(wealth_auth(True))],
+                 ) -> dict:
+    """Idempotent upsert on (user_id, metric_key, occurred_at, source)."""
+    user = resolve_user(session, auth)
     _require_known(session, e.metric_key)
     stmt = pg_insert(MetricEvent).values(
-        metric_key=e.metric_key, occurred_at=e.occurred_at,
-        magnitude=e.magnitude, source=e.source)
+        user_id=user.id, metric_key=e.metric_key,
+        occurred_at=e.occurred_at, magnitude=e.magnitude, source=e.source)
     stmt = stmt.on_conflict_do_update(
-        index_elements=["metric_key", "occurred_at", "source"],
+        index_elements=["user_id", "metric_key", "occurred_at", "source"],
         set_={"magnitude": stmt.excluded.magnitude})
     session.execute(stmt)
     session.commit()
@@ -273,16 +282,18 @@ def upsert_event(e: EventIn, session: SessionDep) -> dict:
             "occurred_at": e.occurred_at.isoformat()}
 
 
-@router.post("/readings", status_code=202,
-             dependencies=[Depends(require_wealth_write)])
-def upsert_reading(r: ReadingIn, session: SessionDep) -> dict:
-    """Idempotent upsert on (metric_key, measured_at, source)."""
+@router.post("/readings", status_code=202)
+def upsert_reading(r: ReadingIn, session: SessionDep,
+                   auth: Annotated[AuthContext, Depends(wealth_auth(True))],
+                   ) -> dict:
+    """Idempotent upsert on (user_id, metric_key, measured_at, source)."""
+    user = resolve_user(session, auth)
     _require_known(session, r.metric_key)
     stmt = pg_insert(MetricReading).values(
-        metric_key=r.metric_key, measured_at=r.measured_at,
-        value=r.value, source=r.source)
+        user_id=user.id, metric_key=r.metric_key,
+        measured_at=r.measured_at, value=r.value, source=r.source)
     stmt = stmt.on_conflict_do_update(
-        index_elements=["metric_key", "measured_at", "source"],
+        index_elements=["user_id", "metric_key", "measured_at", "source"],
         set_={"value": stmt.excluded.value})
     session.execute(stmt)
     session.commit()
@@ -290,11 +301,17 @@ def upsert_reading(r: ReadingIn, session: SessionDep) -> dict:
             "measured_at": r.measured_at.isoformat()}
 
 
-@router.post("/definitions", status_code=201,
-             dependencies=[Depends(require_wealth_write)])
-def new_definition(d: DefinitionIn,
-                   session: SessionDep) -> dict:
-    """SCD2: close current version at valid_from, insert next version."""
+@router.post("/definitions", status_code=201)
+def new_definition(d: DefinitionIn, session: SessionDep,
+                   auth: Annotated[AuthContext, Depends(wealth_auth(True))],
+                   ) -> dict:
+    """SCD2: close current version at valid_from, insert next version.
+
+    Definitions are global (shared by all users) for now; per-user
+    definitions are a future decision. The caller still resolves to
+    an app_user so attribution/owner gating stays uniform.
+    """
+    resolve_user(session, auth)
     current = session.scalar(select(MetricDefinition).where(
         MetricDefinition.metric_key == d.metric_key,
         MetricDefinition.is_current))

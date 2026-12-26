@@ -4,9 +4,11 @@ from logging.config import fileConfig
 
 from sqlalchemy import engine_from_config, pool
 
+import app.models  # noqa: F401  (app_user in metadata)
 from alembic import context
 from app.db import sqlalchemy_url
-from app.modules.wealth.models import Base
+from app.models import Base
+from app.modules.wealth import models as _wealth_models  # noqa: F401
 
 config = context.config
 if config.config_file_name is not None:

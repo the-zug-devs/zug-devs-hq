@@ -96,6 +96,12 @@ the deploy workflow skips with a notice so CI stays green.
   small follow-up if Muse needs machine access there.
 - Writes **fail closed**: no trusted principal and `ZUG_API_KEY`
   unset → 503, never silently open.
+- Authenticated requests resolve to a `public.app_user` row (Entra
+  oid upsert; created on first login, never seeded). API-key
+  requests act as the owner named by `ZUG_OWNER_ENTRA_OID` (set it
+  in ACA alongside `ZUG_API_KEY`); unset → 503, never a guessed
+  attribution. Raw events/readings are per-user; metric definitions
+  are global for now.
 - Interactive docs (`/docs`, `/redoc`, `/openapi.json`) are disabled
   when `ZUG_ENV=production` (set by Terraform in ACA); local dev
   keeps them.

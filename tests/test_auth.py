@@ -1,6 +1,8 @@
 """Dual-auth tests: Entra principal OR API key on /api/wealth/*,
 plus production docs gating. Decided 2026-12-25."""
 
+import base64
+import json
 from unittest.mock import MagicMock
 
 import pytest
@@ -10,7 +12,13 @@ from app.main import app, create_app
 from app.modules.wealth.routes import get_session
 
 client = TestClient(app)
-PRINCIPAL = {"X-MS-CLIENT-PRINCIPAL": "eyJhdXRoX3R5cCI6ImFhZCJ9"}
+_CLAIMS = {"auth_typ": "aad", "claims": [
+    {"typ": "oid", "val": "test-oid-123"},
+    {"typ": "name", "val": "Martin Zugschwert-Dev"},
+    {"typ": "preferred_username", "val": "martin@example.com"},
+]}
+PRINCIPAL = {"X-MS-CLIENT-PRINCIPAL": base64.b64encode(
+    json.dumps(_CLAIMS).encode()).decode()}
 KEY = {"X-API-Key": "test-key"}
 EVENT = {"metric_key": "hindi_days_1w",
          "occurred_at": "2026-12-20T12:00:00Z", "source": "duolingo"}
@@ -21,7 +29,7 @@ def session():
     s = MagicMock()
     s.execute.return_value.mappings.return_value.all.return_value = []
     s.scalars.return_value.all.return_value = []
-    s.scalar.return_value = "hindi_days_1w"
+    s.scalar.return_value = MagicMock(id=7)
     app.dependency_overrides[get_session] = lambda: s
     yield s
     app.dependency_overrides.clear()

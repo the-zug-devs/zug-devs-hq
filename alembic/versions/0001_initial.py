@@ -14,6 +14,13 @@ no weekly rollup table. No cadence kind: doctor rows are ordinary
 metrics (target 1 per window, count aggregation) with in_paper=false
 (app-only; paper-facing queries filter in_paper=true).
 
+app_user (public schema, platform-level identity serving all modules)
+was folded into this same initial migration 2026-12-26 under the same
+pre-first-deploy squash rule — still no database has ever existed.
+metric_event/metric_reading carry user_id FKs to it; definitions stay
+global for now. databricks_user_id is nullable-until-known (unique;
+Postgres allows multiple NULLs), no seeded value.
+
 Hand-written: autogenerate misses the view and the partial unique
 index (one current definition per metric_key). Seed definitions are
 data in this migration, not a script, so the deploy migration step
@@ -377,6 +384,25 @@ SEED = [{'aggregation': 'avg',
 def upgrade() -> None:
     for schema in ("gym", "food", "wealth"):
         op.execute(f"CREATE SCHEMA IF NOT EXISTS {schema}")
+    # Platform identity, above the per-module schemas. No seed row:
+    # Martin's row is created on first authenticated request.
+    op.create_table(
+        "app_user",
+        sa.Column("id", sa.BigInteger, primary_key=True),
+        sa.Column("entra_oid", sa.String, nullable=False, unique=True),
+        sa.Column("display_name", sa.String, nullable=True),
+        sa.Column("email", sa.String, nullable=True),
+        sa.Column("avatar_url", sa.String, nullable=True),
+        sa.Column("databricks_user_id", sa.String, nullable=True,
+                  unique=True),
+        sa.Column("created_at", sa.DateTime(timezone=True),
+                  server_default=sa.func.now()),
+        sa.Column("last_seen_at", sa.DateTime(timezone=True),
+                  server_default=sa.func.now()),
+        schema="public",
+    )
+    op.create_index("ix_app_user_entra_oid", "app_user", ["entra_oid"],
+                    schema="public")
     op.create_table(
         "metric_definition",
         sa.Column("id", sa.BigInteger, primary_key=True),
@@ -416,6 +442,8 @@ def upgrade() -> None:
     op.create_table(
         "metric_event",
         sa.Column("id", sa.BigInteger, primary_key=True),
+        sa.Column("user_id", sa.BigInteger,
+                  sa.ForeignKey("public.app_user.id"), nullable=False),
         sa.Column("metric_key", sa.String, nullable=False),
         sa.Column("occurred_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column("magnitude", sa.Numeric, nullable=True),
@@ -423,14 +451,19 @@ def upgrade() -> None:
                   server_default="manual"),
         sa.Column("recorded_at", sa.DateTime(timezone=True),
                   server_default=sa.func.now()),
-        sa.UniqueConstraint("metric_key", "occurred_at", "source"),
+        sa.UniqueConstraint("user_id", "metric_key", "occurred_at",
+                            "source"),
         schema="wealth",
     )
     op.create_index("metric_event_key_time", "metric_event",
                     ["metric_key", "occurred_at"], schema="wealth")
+    op.create_index("ix_metric_event_user_id", "metric_event",
+                    ["user_id"], schema="wealth")
     op.create_table(
         "metric_reading",
         sa.Column("id", sa.BigInteger, primary_key=True),
+        sa.Column("user_id", sa.BigInteger,
+                  sa.ForeignKey("public.app_user.id"), nullable=False),
         sa.Column("metric_key", sa.String, nullable=False),
         sa.Column("measured_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column("value", sa.Numeric, nullable=False),
@@ -438,11 +471,14 @@ def upgrade() -> None:
                   server_default="manual"),
         sa.Column("recorded_at", sa.DateTime(timezone=True),
                   server_default=sa.func.now()),
-        sa.UniqueConstraint("metric_key", "measured_at", "source"),
+        sa.UniqueConstraint("user_id", "metric_key", "measured_at",
+                            "source"),
         schema="wealth",
     )
     op.create_index("metric_reading_key_time", "metric_reading",
                     ["metric_key", "measured_at"], schema="wealth")
+    op.create_index("ix_metric_reading_user_id", "metric_reading",
+                    ["user_id"], schema="wealth")
     op.execute(
         "CREATE OR REPLACE VIEW wealth.current_definition AS "
         "SELECT * FROM wealth.metric_definition WHERE is_current")
@@ -476,5 +512,6 @@ def downgrade() -> None:
     op.drop_table("metric_reading", schema="wealth")
     op.drop_table("metric_event", schema="wealth")
     op.drop_table("metric_definition", schema="wealth")
+    op.drop_table("app_user", schema="public")
     for schema in ("wealth", "food", "gym"):
         op.execute(f"DROP SCHEMA IF EXISTS {schema}")

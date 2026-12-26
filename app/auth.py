@@ -18,14 +18,23 @@ does not hold in local dev or other deployments, so header trust is
 gated behind ZUG_TRUST_EASY_AUTH_HEADERS=true, set only in the ACA
 environment (Terraform). Everywhere else a spoofed header is ignored.
 
+Identity: authenticated requests resolve to a public.app_user row
+(resolve_user below). API-key requests act as the owner named by
+ZUG_OWNER_ENTRA_OID; unset, they fail 503 rather than misattribute.
+
 Writes fail closed: with no trusted principal and ZUG_API_KEY unset,
 writes are refused 503 rather than silently open. The key lives only
 in the deployment environment (ACA secret) and the caller's secret
 store — never in this repo.
 """
 
+import base64
+import binascii
+import json
 import os
 import secrets
+from dataclasses import dataclass
+from datetime import UTC, datetime
 
 from fastapi import Header, HTTPException
 
@@ -82,3 +91,126 @@ def require_wealth_write(
             detail="Writes disabled: ZUG_API_KEY is not configured.",
         )
     raise HTTPException(status_code=401, detail="Invalid or missing API key.")
+
+
+# --- Identity resolution (app_user, 2026-12-26) -----------------------
+# Authenticated requests resolve to an app_user row: Entra principal
+# claims upsert by oid; the API-key (machine) path acts as the owner,
+# identified by ZUG_OWNER_ENTRA_OID. If that env var is unset the
+# machine path fails 503 rather than silently misattributing data.
+
+_OID_CLAIMS = (
+    "oid",
+    "http://schemas.microsoft.com/identity/claims/objectidentifier",
+)
+_NAME_CLAIMS = (
+    "name",
+    "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name",
+)
+_EMAIL_CLAIMS = (
+    "preferred_username",
+    "email",
+    "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress",
+    "upn",
+)
+
+
+@dataclass
+class AuthContext:
+    kind: str  # "principal" | "api_key"
+    entra_oid: str | None = None
+    display_name: str | None = None
+    email: str | None = None
+    avatar_url: str | None = None
+
+
+def parse_principal(header: str) -> AuthContext:
+    """Decode the Easy Auth X-MS-CLIENT-PRINCIPAL header (base64 JSON
+    with a claims list). Raises 401 when no oid claim is present —
+    a trusted header without an identity cannot own data."""
+    try:
+        payload = json.loads(base64.b64decode(header, validate=False))
+    except (binascii.Error, ValueError) as exc:
+        raise HTTPException(
+            status_code=401, detail="Malformed principal header.") from exc
+    claims = {}
+    for c in payload.get("claims", []):
+        if isinstance(c, dict) and c.get("typ") and c.get("val"):
+            claims.setdefault(c["typ"], c["val"])
+    oid = next((claims[t] for t in _OID_CLAIMS if t in claims), None)
+    if not oid:
+        raise HTTPException(
+            status_code=401,
+            detail="Principal header carries no oid claim.")
+    return AuthContext(
+        kind="principal",
+        entra_oid=oid,
+        display_name=next((claims[t] for t in _NAME_CLAIMS if t in claims),
+                          None),
+        email=next((claims[t] for t in _EMAIL_CLAIMS if t in claims), None),
+        avatar_url=claims.get("picture"),
+    )
+
+
+def wealth_auth(write: bool):
+    """Dependency factory: authenticate and return an AuthContext.
+    Reads and writes share dual auth; writes additionally fail closed
+    (503) when neither path is configured."""
+    def dep(
+        x_api_key: str | None = Header(default=None),
+        x_ms_client_principal: str | None = Header(default=None),
+    ) -> AuthContext:
+        if _principal_trusted(x_ms_client_principal):
+            return parse_principal(x_ms_client_principal)
+        if _key_valid(x_api_key):
+            return AuthContext(kind="api_key")
+        if write and not os.environ.get("ZUG_API_KEY"):
+            raise HTTPException(
+                status_code=503,
+                detail="Writes disabled: ZUG_API_KEY is not configured.")
+        raise HTTPException(status_code=401,
+                            detail="Authentication required.")
+    return dep
+
+
+def resolve_user(session, auth: AuthContext):
+    """Upsert and return the app_user for this request.
+
+    Principal: upsert by entra_oid, refreshing name/email/avatar and
+    last_seen_at. API key: acts as the owner named by
+    ZUG_OWNER_ENTRA_OID (row created bare if Martin has not logged in
+    via browser yet; claims fill it in on first login). Unset owner
+    env -> 503, never a guessed attribution.
+    """
+    from sqlalchemy import select
+
+    from app.models import AppUser
+
+    if auth.kind == "api_key":
+        oid = os.environ.get("ZUG_OWNER_ENTRA_OID")
+        if not oid:
+            raise HTTPException(
+                status_code=503,
+                detail="API-key requests act as the owner, but "
+                       "ZUG_OWNER_ENTRA_OID is not configured.")
+        auth = AuthContext(kind="api_key", entra_oid=oid)
+    user = session.scalar(
+        select(AppUser).where(AppUser.entra_oid == auth.entra_oid))
+    now = datetime.now(UTC)
+    if user is None:
+        user = AppUser(entra_oid=auth.entra_oid,
+                       display_name=auth.display_name,
+                       email=auth.email,
+                       avatar_url=auth.avatar_url,
+                       last_seen_at=now)
+        session.add(user)
+    else:
+        if auth.display_name:
+            user.display_name = auth.display_name
+        if auth.email:
+            user.email = auth.email
+        if auth.avatar_url:
+            user.avatar_url = auth.avatar_url
+        user.last_seen_at = now
+    session.flush()
+    return user

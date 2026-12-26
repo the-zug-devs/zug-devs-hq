@@ -16,6 +16,7 @@ from sqlalchemy import (
     CheckConstraint,
     Date,
     DateTime,
+    ForeignKey,
     Index,
     Integer,
     Numeric,
@@ -25,11 +26,9 @@ from sqlalchemy import (
     func,
     text,
 )
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column
 
-
-class Base(DeclarativeBase):
-    pass
+from app.models import Base  # noqa: F401  (re-exported for alembic/ERD)
 
 
 class MetricDefinition(Base):
@@ -77,18 +76,20 @@ class MetricEvent(Base):
     """Raw occurrence: something that happened (workout, dentist visit).
 
     No definition-version column — the version judging an event derives
-    by temporal join on valid_from/valid_to. Unique
-    (metric_key, occurred_at, source) makes ingestion idempotent.
+    by temporal join on valid_from/valid_to. Unique (user_id, metric_key,
+    occurred_at, source) makes ingestion idempotent per user.
     """
 
     __tablename__ = "metric_event"
     __table_args__ = (
-        UniqueConstraint("metric_key", "occurred_at", "source"),
+        UniqueConstraint("user_id", "metric_key", "occurred_at", "source"),
         Index("metric_event_key_time", "metric_key", "occurred_at"),
         {"schema": "wealth"},
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("public.app_user.id"), index=True)
     metric_key: Mapped[str] = mapped_column(String)
     occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     magnitude: Mapped[float | None] = mapped_column(Numeric, nullable=True)
@@ -101,17 +102,19 @@ class MetricReading(Base):
     """Raw measurement: a state measured at a time (weight, net worth).
 
     Same identity rules as MetricEvent: bigint PK, idempotent unique
-    (metric_key, measured_at, source), no stored definition version.
+    (user_id, metric_key, measured_at, source), no stored version.
     """
 
     __tablename__ = "metric_reading"
     __table_args__ = (
-        UniqueConstraint("metric_key", "measured_at", "source"),
+        UniqueConstraint("user_id", "metric_key", "measured_at", "source"),
         Index("metric_reading_key_time", "metric_key", "measured_at"),
         {"schema": "wealth"},
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("public.app_user.id"), index=True)
     metric_key: Mapped[str] = mapped_column(String)
     measured_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     value: Mapped[float] = mapped_column(Numeric)

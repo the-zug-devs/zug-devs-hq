@@ -21,6 +21,25 @@ Martin's design (2026-12-26), after debating composite natural keys:
   365d — all Physical Wealth) are `in_paper=false`, rendered in their
   pillar as due-date rows.
 
+- **`app_user` identity** (2026-12-26): `public.app_user` serves all
+  modules — platform-level identity sits above the per-module
+  schemas. Columns: bigint `id` PK, `entra_oid` unique,
+  `display_name`/`email` (nullable until first browser login fills
+  them from Entra claims), `avatar_url` NULL, `databricks_user_id`
+  NULL unique (nullable-until-known for eventual Lakebase/Databricks
+  identity mapping; Postgres unique allows multiple NULLs; no fake
+  seed value), `created_at`/`last_seen_at`. No seed row: Martin's row
+  is created on first authenticated request. `metric_event` and
+  `metric_reading` carry `user_id` FKs; reads/writes filter to the
+  current user, and idempotent uniques are
+  `(user_id, metric_key, timestamp, source)`. Definitions stay
+  **global** for now (per-user definitions are a future decision).
+  Authenticated Entra requests upsert by oid (refreshing
+  name/email/avatar/last_seen); API-key (machine) requests act as
+  the owner named by `ZUG_OWNER_ENTRA_OID` — unset, they fail 503
+  rather than silently misattribute data. Folded into the single
+  `0001` initial migration under the pre-first-deploy squash rule.
+
 > Sensitivity note: nothing financial/medical belongs on Databricks
 > Free Edition (training-on-data clause). Schema-as-code is fine;
 > real values go to paid Lakebase only.

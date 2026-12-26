@@ -66,6 +66,16 @@ describe("parseAuthMe", () => {
     });
   });
 
+  it("carries the picture claim as avatarUrl when present", () => {
+    const payload = [{
+      user_claims: [
+        { typ: "name", val: "Martin Zugschwert-Dev" },
+        { typ: "picture", val: "https://example.com/a.png" },
+      ],
+    }];
+    expect(parseAuthMe(payload)?.avatarUrl).toBe("https://example.com/a.png");
+  });
+
   it("returns null for empty or unexpected payloads", () => {
     expect(parseAuthMe([])).toBeNull();
     expect(parseAuthMe(null)).toBeNull();

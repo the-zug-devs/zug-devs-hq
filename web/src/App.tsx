@@ -85,9 +85,9 @@ export default function App() {
           <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
             <span
               aria-hidden
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary font-display text-lg sm:h-10 sm:w-10 sm:text-xl font-bold text-primary-foreground shadow-sm ring-1 ring-accent-brass/50"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary font-display text-[15px] tracking-tight sm:h-10 sm:w-10 sm:text-base font-bold text-primary-foreground shadow-sm ring-1 ring-accent-brass/50"
             >
-              Z
+              ZD
             </span>
             <div className="min-w-0">
               <h1 className="font-display text-[22px] font-bold whitespace-nowrap tracking-tight sm:text-3xl">

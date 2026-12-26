@@ -11,7 +11,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from app.modules.wealth.models import Base  # noqa: E402
+from app.models import Base  # noqa: E402
+from app.modules.wealth import models as _wealth  # noqa: E402,F401
 
 # Import future modules' models here so their tables appear too.
 
@@ -33,6 +34,10 @@ def render() -> str:
                  " : \"metric_key (logical)\"")
     lines.append("    wealth_metric_definition ||--o{ wealth_metric_reading"
                  " : \"metric_key (logical)\"")
+    lines.append("    public_app_user ||--o{ wealth_metric_event"
+                 " : \"user_id\"")
+    lines.append("    public_app_user ||--o{ wealth_metric_reading"
+                 " : \"user_id\"")
     lines += ["```", ""]
     return "\n".join(lines)
 

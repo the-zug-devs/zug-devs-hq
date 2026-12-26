@@ -366,7 +366,7 @@
           "wealth"
         ],
         "summary": "Upsert Event",
-        "description": "Idempotent upsert on (metric_key, occurred_at, source).",
+        "description": "Idempotent upsert on (user_id, metric_key, occurred_at, source).",
         "operationId": "upsert_event_api_wealth_events_post",
         "parameters": [
           {
@@ -444,7 +444,7 @@
           "wealth"
         ],
         "summary": "Upsert Reading",
-        "description": "Idempotent upsert on (metric_key, measured_at, source).",
+        "description": "Idempotent upsert on (user_id, metric_key, measured_at, source).",
         "operationId": "upsert_reading_api_wealth_readings_post",
         "parameters": [
           {
@@ -522,7 +522,7 @@
           "wealth"
         ],
         "summary": "New Definition",
-        "description": "SCD2: close current version at valid_from, insert next version.",
+        "description": "SCD2: close current version at valid_from, insert next version.\n\nDefinitions are global (shared by all users) for now; per-user\ndefinitions are a future decision. The caller still resolves to\nan app_user so attribution/owner gating stays uniform.",
         "operationId": "new_definition_api_wealth_definitions_post",
         "parameters": [
           {

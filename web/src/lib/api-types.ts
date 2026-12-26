@@ -162,7 +162,7 @@ export interface paths {
         put?: never;
         /**
          * Upsert Event
-         * @description Idempotent upsert on (metric_key, occurred_at, source).
+         * @description Idempotent upsert on (user_id, metric_key, occurred_at, source).
          */
         post: operations["upsert_event_api_wealth_events_post"];
         delete?: never;
@@ -182,7 +182,7 @@ export interface paths {
         put?: never;
         /**
          * Upsert Reading
-         * @description Idempotent upsert on (metric_key, measured_at, source).
+         * @description Idempotent upsert on (user_id, metric_key, measured_at, source).
          */
         post: operations["upsert_reading_api_wealth_readings_post"];
         delete?: never;
@@ -203,6 +203,10 @@ export interface paths {
         /**
          * New Definition
          * @description SCD2: close current version at valid_from, insert next version.
+         *
+         *     Definitions are global (shared by all users) for now; per-user
+         *     definitions are a future decision. The caller still resolves to
+         *     an app_user so attribution/owner gating stays uniform.
          */
         post: operations["new_definition_api_wealth_definitions_post"];
         delete?: never;

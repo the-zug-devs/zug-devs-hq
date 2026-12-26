@@ -162,7 +162,7 @@ def test_scd2_close_and_insert(monkeypatch):
 def test_raw_upsert_is_idempotent_shape(monkeypatch, path, body):
     monkeypatch.setenv("ZUG_API_KEY", "test-key")
     session = MagicMock()
-    session.scalar.return_value = body["metric_key"]
+    session.scalar.return_value = MagicMock(id=7)
     _override(session)
     r = client.post(path, headers={"X-API-Key": "test-key"}, json=body)
     assert r.status_code == 202

@@ -9,6 +9,8 @@ export interface UserIdentity {
   initials: string;
   /** True when the identity came from Easy Auth (/.auth/me). */
   signedIn: boolean;
+  /** Avatar image URL (app_user.avatar_url / picture claim), if any. */
+  avatarUrl?: string;
 }
 
 /** Dev/sample fallback. No email is ever hardcoded or displayed. */
@@ -51,16 +53,44 @@ export function parseAuthMe(payload: unknown): UserIdentity | null {
     return { ...FALLBACK_IDENTITY, signedIn: true };
   }
   const firstName = fullName.trim().split(/\s+/)[0];
-  return { name: firstName, initials: initialsFor(fullName), signedIn: true };
+  const avatarUrl = byType(["picture"]);
+  return {
+    name: firstName,
+    initials: initialsFor(fullName),
+    signedIn: true,
+    ...(avatarUrl ? { avatarUrl } : {}),
+  };
 }
 
-function Avatar({ initials, size = "md" }: { initials: string; size?: "md" | "lg" }) {
+function Avatar({
+  initials,
+  avatarUrl,
+  size = "md",
+}: {
+  initials: string;
+  avatarUrl?: string;
+  size?: "md" | "lg";
+}) {
+  const dims = size === "md" ? "h-8 w-8 text-xs" : "h-10 w-10 text-sm";
+  if (avatarUrl) {
+    return (
+      <img
+        src={avatarUrl}
+        alt=""
+        aria-hidden
+        className={cn(
+          "shrink-0 rounded-full object-cover ring-2 ring-accent-brass/60",
+          dims,
+        )}
+      />
+    );
+  }
   return (
     <span
       aria-hidden
       className={cn(
         "flex shrink-0 items-center justify-center rounded-full bg-primary font-semibold text-primary-foreground ring-2 ring-accent-brass/60",
-        size === "md" ? "h-8 w-8 text-xs" : "h-10 w-10 text-sm",
+        dims,
       )}
     >
       {initials}
@@ -165,7 +195,7 @@ export default function UserMenu() {
           open && "bg-accent text-accent-foreground",
         )}
       >
-        <Avatar initials={identity.initials} />
+        <Avatar initials={identity.initials} avatarUrl={identity.avatarUrl} />
         <span className="text-sm font-medium">{identity.name}</span>
         <ChevronDown
           aria-hidden
@@ -182,7 +212,7 @@ export default function UserMenu() {
           className="absolute top-full right-0 z-50 mt-2 w-60 rounded-xl border border-border bg-card p-1.5 text-card-foreground shadow-lg"
         >
           <div className="flex items-center gap-3 px-2.5 py-2">
-            <Avatar initials={identity.initials} size="lg" />
+            <Avatar initials={identity.initials} avatarUrl={identity.avatarUrl} size="lg" />
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold">{identity.name}</p>
               <p className="text-xs text-muted-foreground">
