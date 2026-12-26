@@ -7,6 +7,7 @@ import {
   Routes,
   useLocation,
 } from "react-router-dom";
+import Crest from "@/components/Crest";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import ThemeToggle from "@/components/ThemeToggle";
 import UserMenu from "@/components/UserMenu";
@@ -23,7 +24,8 @@ const PAGES = [
 
 function NotFound() {
   return (
-    <div>
+    <div className="flex flex-col items-start">
+      <Crest className="mb-4 h-20 w-auto opacity-90" />
       <h2 className="font-display text-xl font-semibold">Page not found</h2>
       <p className="mt-2 text-sm text-muted-foreground">
         That tool does not exist yet.{" "}
@@ -83,12 +85,7 @@ export default function App() {
       <header className="mb-7">
         <div className="flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
-            <span
-              aria-hidden
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary font-display text-[15px] tracking-tight sm:h-10 sm:w-10 sm:text-base font-bold text-primary-foreground shadow-sm ring-1 ring-accent-brass/50"
-            >
-              ZD
-            </span>
+            <Crest className="h-11 w-auto shrink-0 sm:h-12" />
             <div className="min-w-0">
               <h1 className="font-display text-[22px] font-bold whitespace-nowrap tracking-tight sm:text-3xl">
                 Zug Devs HQ

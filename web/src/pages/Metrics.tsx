@@ -10,6 +10,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import Crest from "@/components/Crest";
 import { ChartContainer } from "@/components/ui/chart";
 import {
   Card,
@@ -226,7 +227,8 @@ export default function Metrics() {
   if (isPending)
     return (
       <Card>
-        <CardContent className="py-10 text-center text-muted-foreground" aria-live="polite">
+        <CardContent className="flex flex-col items-center py-10 text-center text-muted-foreground" aria-live="polite">
+          <Crest className="mb-4 h-20 w-auto animate-pulse opacity-80" />
           Loading metrics…
         </CardContent>
       </Card>
@@ -234,7 +236,8 @@ export default function Metrics() {
   if (error)
     return (
       <Card>
-        <CardContent className="py-10 text-center" role="alert">
+        <CardContent className="flex flex-col items-center py-10 text-center" role="alert">
+          <Crest className="mb-4 h-20 w-auto opacity-80" />
           Could not load metrics: {error.message}
         </CardContent>
       </Card>
@@ -242,7 +245,8 @@ export default function Metrics() {
   if (!metrics?.length)
     return (
       <Card>
-        <CardContent className="py-10 text-center text-muted-foreground">
+        <CardContent className="flex flex-col items-center py-10 text-center text-muted-foreground">
+          <Crest className="mb-4 h-20 w-auto opacity-80" />
           No metrics yet.
         </CardContent>
       </Card>

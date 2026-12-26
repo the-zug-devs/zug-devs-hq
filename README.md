@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="web/public/crest.svg" alt="The Zug Devs crest" width="240" />
+</p>
+
 # Zug Devs HQ
 
 One app holding many personal tools — a gym page, a food tracker, and whatever
