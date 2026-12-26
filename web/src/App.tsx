@@ -8,6 +8,7 @@ import {
   useLocation,
 } from "react-router-dom";
 import ErrorBoundary from "@/components/ErrorBoundary";
+import ThemeToggle from "@/components/ThemeToggle";
 import { Button } from "@/components/ui/button";
 import Food from "./pages/Food";
 import Gym from "./pages/Gym";
@@ -69,7 +70,10 @@ export default function App() {
   return (
     <div className="mx-auto max-w-6xl px-4 py-8">
       <header className="mb-6">
-        <h1 className="text-3xl font-bold tracking-tight">Zug Devs HQ</h1>
+        <div className="flex items-start justify-between gap-4">
+          <h1 className="text-3xl font-bold tracking-tight">Zug Devs HQ</h1>
+          <ThemeToggle />
+        </div>
         <ToolNav />
       </header>
       <main>

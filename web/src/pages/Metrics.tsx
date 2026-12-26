@@ -30,6 +30,19 @@ const PILLARS = [
   ["social", "Social Wealth"],
 ] as const;
 
+// Recharts tooltip chrome from theme tokens, readable in both modes.
+const tooltipProps = {
+  contentStyle: {
+    backgroundColor: "var(--card)",
+    border: "1px solid var(--border)",
+    borderRadius: "0.5rem",
+    color: "var(--card-foreground)",
+  },
+  labelStyle: { color: "var(--card-foreground)" },
+  itemStyle: { color: "var(--card-foreground)" },
+  cursor: { stroke: "var(--border)" },
+} as const;
+
 function fmt(m: MetricStatus, v: number | null): string {
   if (v == null) return "—";
   if (m.unit === "USD") return `$${Math.round(v).toLocaleString()}`;
@@ -60,12 +73,16 @@ function Sparkline({ m }: { m: MetricStatus }) {
   if (m.history.length < 2)
     return <span className="text-xs text-muted-foreground">not yet tracking</span>;
   const color =
-    m.status === "behind" ? "#dc2626" : m.status === "on_track" ? "#16a34a" : "#737373";
+    m.status === "behind"
+      ? "var(--negative)"
+      : m.status === "on_track"
+        ? "var(--positive)"
+        : "var(--muted-foreground)";
   return (
     <LineChart width={104} height={34} data={m.history} aria-hidden>
-      <Line type="monotone" dataKey="value" stroke={color} strokeWidth={2} dot={false} />
+      <Line isAnimationActive={false} type="monotone" dataKey="value" stroke={color} strokeWidth={2} dot={false} />
       {m.kind === "metric" && m.target_value != null && (
-        <ReferenceLine y={m.target_value} stroke="#a3a3a3" strokeDasharray="3 3" />
+        <ReferenceLine y={m.target_value} stroke="var(--muted-foreground)" strokeDasharray="3 3" />
       )}
     </LineChart>
   );
@@ -81,8 +98,10 @@ function Chip({ status }: { status: MetricStatus["status"] }) {
   return (
     <span
       className={cn(
-        "rounded-full px-2 py-0.5 text-xs font-medium text-white",
-        status === "on_track" ? "bg-green-600" : "bg-red-600",
+        "rounded-full px-2 py-0.5 text-xs font-medium",
+        status === "on_track"
+          ? "bg-positive text-positive-foreground"
+          : "bg-negative text-negative-foreground",
       )}
     >
       {status === "on_track" ? "On track" : "Behind"}
@@ -235,21 +254,21 @@ export default function Metrics() {
               <CardDescription>Scored metrics only, binary status</CardDescription>
             </CardHeader>
             <CardContent>
-              <ChartContainer config={{ pct: { label: "% on track", color: "#16a34a" } }} className="h-52">
+              <ChartContainer config={{ pct: { label: "% on track", color: "var(--positive)" } }} className="h-52">
                 <AreaChart data={overall}>
                   <CartesianGrid vertical={false} />
                   <XAxis dataKey="week" tickLine={false} axisLine={false} />
                   <YAxis domain={[0, 100]} tickLine={false} axisLine={false} width={32} />
-                  <Tooltip formatter={(v) => [`${v}%`, "On track"]} />
-                  <Area type="monotone" dataKey="pct" stroke="var(--color-pct)" fill="var(--color-pct)" fillOpacity={0.2} />
+                  <Tooltip {...tooltipProps} formatter={(v) => [`${v}%`, "On track"]} />
+                  <Area isAnimationActive={false} type="monotone" dataKey="pct" stroke="var(--color-pct)" fill="var(--color-pct)" fillOpacity={0.2} />
                 </AreaChart>
               </ChartContainer>
             </CardContent>
           </Card>
           {(
             [
-              ["net_worth", "Net worth trend", "#2563eb", (v: number) => `$${Math.round(v / 1000)}k`],
-              ["body_weight", "Body weight trend", "#9333ea", (v: number) => `${v}`],
+              ["net_worth", "Net worth trend", "var(--chart-1)", (v: number) => `$${Math.round(v / 1000)}k`],
+              ["body_weight", "Body weight trend", "var(--chart-2)", (v: number) => `${v}`],
             ] as const
           ).map(([key, title, color, tick]) => (
             <Card key={key}>
@@ -263,8 +282,8 @@ export default function Metrics() {
                     <CartesianGrid vertical={false} />
                     <XAxis dataKey="week" tickLine={false} axisLine={false} />
                     <YAxis domain={["auto", "auto"]} tickFormatter={tick} tickLine={false} axisLine={false} width={44} />
-                    <Tooltip />
-                    <Line type="monotone" dataKey="value" stroke="var(--color-value)" strokeWidth={2} dot={false} />
+                    <Tooltip {...tooltipProps} />
+                    <Line isAnimationActive={false} type="monotone" dataKey="value" stroke="var(--color-value)" strokeWidth={2} dot={false} />
                   </LineChart>
                 </ChartContainer>
               </CardContent>
@@ -288,7 +307,7 @@ export default function Metrics() {
             </div>
             <div className="mb-3 h-1 rounded-full bg-muted" aria-hidden>
               <div
-                className="h-1 rounded-full bg-green-600"
+                className="h-1 rounded-full bg-positive"
                 style={{ width: judged.length ? `${(on / judged.length) * 100}%` : "0%" }}
               />
             </div>

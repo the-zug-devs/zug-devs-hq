@@ -1,61 +1,69 @@
 @import "tailwindcss";
 
-/* shadcn/ui design tokens (neutral base, CSS variables). */
+/* Class-based dark mode: `.dark` on <html> (set pre-paint by the inline
+   script in index.html, toggled by ThemeToggle). */
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * Semantic design tokens (shadcn/ui variable names, plus positive /
+ * negative / chart). A palette swap is a variable change here only:
+ * components and charts reference these tokens, never raw colors.
+ *
+ * Current treatment: cream/ink in light, ink/cream in dark, brass as
+ * the accent. Signal red is reserved for negative/behind states only —
+ * it is never a primary or button color.
+ */
 :root {
+  color-scheme: light;
   --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
+  --background: #f7f3ea; /* cream */
+  --foreground: #1a2332; /* ink */
+  --card: #fffdf8; /* surface */
+  --card-foreground: #1a2332;
+  --primary: #1a2332; /* ink */
+  --primary-foreground: #f7f3ea; /* cream */
+  --secondary: #ece5d3;
+  --secondary-foreground: #1a2332;
+  --muted: #ece5d3;
+  --muted-foreground: #5b6472;
+  --accent: #ece5d3;
+  --accent-foreground: #1a2332;
+  --accent-brass: #b08d57;
+  --border: #ddd3bc;
+  --input: #ddd3bc;
+  --ring: #b08d57;
+  --positive: #15803d;
+  --positive-foreground: #ffffff;
+  --negative: #c0392b; /* signal red: behind/negative only */
+  --negative-foreground: #ffffff;
+  --chart-1: #2563eb;
+  --chart-2: #9333ea;
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  }
+  color-scheme: dark;
+  --background: #1a2332; /* ink */
+  --foreground: #f7f3ea; /* cream */
+  --card: #232f42; /* surface */
+  --card-foreground: #f7f3ea;
+  --primary: #f7f3ea; /* cream */
+  --primary-foreground: #1a2332; /* ink */
+  --secondary: #2c3a50;
+  --secondary-foreground: #f7f3ea;
+  --muted: #2c3a50;
+  --muted-foreground: #a8b0bd;
+  --accent: #2c3a50;
+  --accent-foreground: #f7f3ea;
+  --accent-brass: #c9a86a;
+  --border: #3a4a63;
+  --input: #3a4a63;
+  --ring: #c9a86a;
+  --positive: #4ade80;
+  --positive-foreground: #10231a;
+  --negative: #f87171; /* signal red, brightened for dark */
+  --negative-foreground: #2b0f0c;
+  --chart-1: #60a5fa;
+  --chart-2: #c084fc;
 }
 
 @theme inline {
@@ -74,12 +82,22 @@
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
+  --color-accent-brass: var(--accent-brass);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-positive: var(--positive);
+  --color-positive-foreground: var(--positive-foreground);
+  --color-negative: var(--negative);
+  --color-negative-foreground: var(--negative-foreground);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
 }
 
 @layer base {
+  * {
+    @apply border-border;
+  }
   body {
     @apply bg-background text-foreground antialiased;
     font-family: system-ui, sans-serif;

@@ -9,6 +9,26 @@
     />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>Zug Devs HQ</title>
+    <script>
+      // Apply the theme before first paint (no flash of wrong theme).
+      // Keep in sync with src/lib/theme.ts: stored choice wins,
+      // otherwise follow the system preference.
+      (function () {
+        try {
+          var stored = window.localStorage.getItem("zug-devs-theme");
+          var dark =
+            stored === "dark" ||
+            (stored !== "light" &&
+              window.matchMedia("(prefers-color-scheme: dark)").matches);
+          if (dark) document.documentElement.classList.add("dark");
+          document.documentElement.style.colorScheme = dark
+            ? "dark"
+            : "light";
+        } catch (e) {
+          /* storage/media unavailable: default light */
+        }
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>
