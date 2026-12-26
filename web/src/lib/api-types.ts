@@ -150,6 +150,10 @@ export interface paths {
         /**
          * Upsert Value
          * @description Idempotent upsert on (metric_key, week_start).
+         *
+         *     Rejects values for metric keys with no definition (422, matching
+         *     FastAPI's validation style) instead of storing orphans the read
+         *     views would never surface.
          */
         post: operations["upsert_value_api_wealth_values_post"];
         delete?: never;
@@ -234,8 +238,7 @@ export interface components {
             metric_key: string;
             /** Name */
             name: string;
-            /** Wealth */
-            wealth: string;
+            wealth: components["schemas"]["Wealth"];
             kind: components["schemas"]["Kind"];
             /** Unit */
             unit: string;
@@ -333,8 +336,7 @@ export interface components {
             metric_key: string;
             /** Name */
             name: string;
-            /** Wealth */
-            wealth: string;
+            wealth: components["schemas"]["Wealth"];
             kind: components["schemas"]["Kind"];
             /** Unit */
             unit: string;
@@ -421,6 +423,13 @@ export interface components {
              */
             source: string;
         };
+        /**
+         * Wealth
+         * @description The five pillars; a typo must 422, not silently drop a metric
+         *     from the frontend's pillar filter.
+         * @enum {string}
+         */
+        Wealth: "physical" | "mental" | "time" | "financial" | "social";
         /**
          * WorkoutType
          * @enum {string}

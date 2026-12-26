@@ -66,7 +66,7 @@ def teardown_function():
 def test_scd2_close_and_insert(monkeypatch):
     monkeypatch.setenv("ZUG_API_KEY", "test-key")
     session = MagicMock()
-    current = MagicMock(version=1)
+    current = MagicMock(version=1, valid_from=date(2026, 12, 13))
     session.scalar.return_value = current
     _override(session)
     r = client.post("/api/wealth/definitions", headers={"X-API-Key": "test-key"},
@@ -123,3 +123,67 @@ def test_metrics_503_when_db_unconfigured(monkeypatch):
     monkeypatch.delenv("DATABASE_URL", raising=False)
     monkeypatch.delenv("PGHOST", raising=False)
     assert client.get("/api/wealth/metrics").status_code == 503
+
+
+def test_value_unknown_metric_key_rejected(monkeypatch):
+    monkeypatch.setenv("ZUG_API_KEY", "test-key")
+    session = MagicMock()
+    session.scalar.return_value = None  # no definition for the key
+    _override(session)
+    r = client.post("/api/wealth/values", headers={"X-API-Key": "test-key"},
+                    json={"metric_key": "typo_metric",
+                          "week_start": "2026-12-20", "value": 6})
+    assert r.status_code == 422
+    assert "typo_metric" in r.json()["detail"]
+    session.execute.assert_not_called()
+    session.commit.assert_not_called()
+
+
+def test_definition_wealth_must_be_a_pillar():
+    with pytest.raises(ValidationError):
+        DefinitionIn(metric_key="x", name="X", wealth="physcial",
+                     kind="metric", unit="h", formula_text="f",
+                     valid_from=date(2027, 1, 3))
+    for pillar in ("physical", "mental", "time", "financial", "social"):
+        DefinitionIn(metric_key="x", name="X", wealth=pillar, kind="metric",
+                     unit="h", formula_text="f", valid_from=date(2027, 1, 3))
+
+
+def _definition_payload(**over):
+    body = {"metric_key": "sleep_avg_1w", "name": "Sleep",
+            "wealth": "physical", "kind": "metric", "unit": "hours",
+            "target_value": 8, "comparison": "gte", "window_days": 7,
+            "aggregation": "avg", "formula_text": "avg",
+            "valid_from": "2027-01-03"}
+    body.update(over)
+    return body
+
+
+def test_definition_valid_from_must_follow_current(monkeypatch):
+    monkeypatch.setenv("ZUG_API_KEY", "test-key")
+    session = MagicMock()
+    session.scalar.return_value = MagicMock(
+        version=1, valid_from=date(2027, 1, 3))
+    _override(session)
+    r = client.post("/api/wealth/definitions",
+                    headers={"X-API-Key": "test-key"},
+                    json=_definition_payload(valid_from="2027-01-03"))
+    assert r.status_code == 422
+    assert "valid_from" in r.json()["detail"]
+    session.add.assert_not_called()
+    session.commit.assert_not_called()
+
+
+def test_definition_concurrent_conflict_is_409(monkeypatch):
+    from sqlalchemy.exc import IntegrityError
+    monkeypatch.setenv("ZUG_API_KEY", "test-key")
+    session = MagicMock()
+    session.scalar.return_value = MagicMock(
+        version=1, valid_from=date(2026, 12, 13))
+    session.commit.side_effect = IntegrityError("stmt", {}, Exception("dup"))
+    _override(session)
+    r = client.post("/api/wealth/definitions",
+                    headers={"X-API-Key": "test-key"},
+                    json=_definition_payload())
+    assert r.status_code == 409
+    session.rollback.assert_called_once()

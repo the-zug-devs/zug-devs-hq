@@ -9,25 +9,24 @@
 // net worth $784,763.17, 9 on track / 8 behind (+1 vs prior week).
 // Earlier weeks are plausible sample series, not recorded history.
 
-export type MetricStatus = {
-  metric_key: string;
-  name: string;
-  wealth: "physical" | "mental" | "time" | "financial" | "social";
-  kind: "goal" | "metric";
-  unit: string;
-  target_value: number | null;
-  comparison: "gte" | "lte" | "eq" | null;
-  window_days: number | null;
-  aggregation: string | null;
-  formula_text: string;
-  definition_version: number;
-  latest_week: string | null;
-  latest_value: number | null;
+import type { components } from "@/lib/api-types";
+
+type ApiMetricStatus = components["schemas"]["MetricStatus"];
+
+/**
+ * API MetricStatus (generated from OpenAPI — wealth/kind/comparison are
+ * real enums there) narrowed where the API is loose (status is
+ * `string | null` server-side) and extended with the history points the
+ * page merges in from /history. One definition, no hand-duplicated copy
+ * to drift.
+ */
+export type MetricStatus = Omit<ApiMetricStatus, "status"> & {
   status: "on_track" | "behind" | null;
   history: { week_start: string; value: number }[];
 };
 
-export const WEEKS = [
+// Sample series weeks only — the page derives its weeks from the data.
+const WEEKS = [
   "2026-09-27","2026-10-04","2026-10-11","2026-10-18","2026-10-25",
   "2026-11-01","2026-11-08","2026-11-15","2026-11-22","2026-11-29",
   "2026-12-06","2026-12-13",

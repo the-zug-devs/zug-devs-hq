@@ -12,6 +12,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.auth import require_api_key
@@ -20,6 +21,16 @@ from app.modules.wealth.models import MetricDefinition, MetricValue
 
 router = APIRouter()
 SCHEMA = "wealth"
+
+
+class Wealth(StrEnum):
+    """The five pillars; a typo must 422, not silently drop a metric
+    from the frontend's pillar filter."""
+    physical = "physical"
+    mental = "mental"
+    time = "time"
+    financial = "financial"
+    social = "social"
 
 
 class Kind(StrEnum):
@@ -56,7 +67,7 @@ def derive_status(kind, target, comparison, value):
 class MetricStatus(BaseModel):
     metric_key: str
     name: str
-    wealth: str
+    wealth: Wealth
     kind: Kind
     unit: str
     target_value: float | None
@@ -93,7 +104,7 @@ class ValueIn(BaseModel):
 class DefinitionIn(BaseModel):
     metric_key: str = Field(pattern=r"^[a-z][a-z0-9_]*$")
     name: str = Field(min_length=1)
-    wealth: str = Field(min_length=1)
+    wealth: Wealth
     kind: Kind
     unit: str = Field(min_length=1)
     target_value: float | None = None
@@ -145,7 +156,18 @@ def history(key: str, session: SessionDep) -> list[HistoryPoint]:
 
 @router.post("/values", status_code=202, dependencies=[Depends(require_api_key)])
 def upsert_value(v: ValueIn, session: SessionDep) -> dict:
-    """Idempotent upsert on (metric_key, week_start)."""
+    """Idempotent upsert on (metric_key, week_start).
+
+    Rejects values for metric keys with no definition (422, matching
+    FastAPI's validation style) instead of storing orphans the read
+    views would never surface.
+    """
+    known = session.scalar(select(MetricDefinition.metric_key).where(
+        MetricDefinition.metric_key == v.metric_key).limit(1))
+    if known is None:
+        raise HTTPException(
+            422, f"Unknown metric_key {v.metric_key!r}: "
+                 "create a definition before posting values.")
     stmt = pg_insert(MetricValue).values(
         metric_key=v.metric_key, week_start=v.week_start,
         value=v.value, source=v.source)
@@ -166,6 +188,12 @@ def new_definition(d: DefinitionIn,
     current = session.scalar(select(MetricDefinition).where(
         MetricDefinition.metric_key == d.metric_key,
         MetricDefinition.is_current))
+    if current is not None and d.valid_from <= current.valid_from:
+        # Would violate valid_to > valid_from when closing the current
+        # row; say so as a 422 instead of surfacing a 500 constraint hit.
+        raise HTTPException(
+            422, f"valid_from {d.valid_from} must be after the current "
+                 f"definition's valid_from {current.valid_from}.")
     version = current.version + 1 if current else 1
     if current:
         current.valid_to = d.valid_from
@@ -178,5 +206,12 @@ def new_definition(d: DefinitionIn,
         window_days=d.window_days, aggregation=d.aggregation,
         formula_text=d.formula_text, valid_from=d.valid_from,
         is_current=True))
-    session.commit()
+    try:
+        session.commit()
+    except IntegrityError as exc:
+        # Lost a race: concurrent post took this version / current slot.
+        session.rollback()
+        raise HTTPException(
+            409, f"Definition for {d.metric_key!r} changed concurrently; "
+                 "re-read and retry.") from exc
     return {"metric_key": d.metric_key, "version": version}

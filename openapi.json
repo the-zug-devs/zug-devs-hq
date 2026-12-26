@@ -272,7 +272,7 @@
           "wealth"
         ],
         "summary": "Upsert Value",
-        "description": "Idempotent upsert on (metric_key, week_start).",
+        "description": "Idempotent upsert on (metric_key, week_start).\n\nRejects values for metric keys with no definition (422, matching\nFastAPI's validation style) instead of storing orphans the read\nviews would never surface.",
         "operationId": "upsert_value_api_wealth_values_post",
         "parameters": [
           {
@@ -491,9 +491,7 @@
             "title": "Name"
           },
           "wealth": {
-            "type": "string",
-            "minLength": 1,
-            "title": "Wealth"
+            "$ref": "#/components/schemas/Wealth"
           },
           "kind": {
             "$ref": "#/components/schemas/Kind"
@@ -743,8 +741,7 @@
             "title": "Name"
           },
           "wealth": {
-            "type": "string",
-            "title": "Wealth"
+            "$ref": "#/components/schemas/Wealth"
           },
           "kind": {
             "$ref": "#/components/schemas/Kind"
@@ -1012,6 +1009,18 @@
           "value"
         ],
         "title": "ValueIn"
+      },
+      "Wealth": {
+        "type": "string",
+        "enum": [
+          "physical",
+          "mental",
+          "time",
+          "financial",
+          "social"
+        ],
+        "title": "Wealth",
+        "description": "The five pillars; a typo must 422, not silently drop a metric\nfrom the frontend's pillar filter."
       },
       "WorkoutType": {
         "type": "string",

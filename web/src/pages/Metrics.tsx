@@ -19,7 +19,8 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
-import { WEEKS, type MetricStatus } from "./metrics/sampleData";
+import type { MetricStatus } from "./metrics/sampleData";
+import { sparklineDomain } from "./metrics/sparkline";
 import { useMetrics } from "./metrics/useMetrics";
 
 const PILLARS = [
@@ -80,6 +81,7 @@ function Sparkline({ m }: { m: MetricStatus }) {
         : "var(--muted-foreground)";
   return (
     <LineChart width={104} height={34} data={m.history} aria-hidden>
+      <YAxis hide domain={sparklineDomain(m)} />
       <Line isAnimationActive={false} type="monotone" dataKey="value" stroke={color} strokeWidth={2} dot={false} />
       {m.kind === "metric" && m.target_value != null && (
         <ReferenceLine y={m.target_value} stroke="var(--muted-foreground)" strokeDasharray="3 3" />
@@ -170,10 +172,14 @@ function GoalCard({ m }: { m: MetricStatus }) {
 export default function Metrics() {
   const { data, isPending, error } = useMetrics();
 
+  const metrics = data?.metrics;
   const overall = useMemo(() => {
-    if (!data) return [];
-    return WEEKS.map((week) => {
-      const judged = data
+    if (!metrics) return [];
+    // Weeks derive from the data itself, so real API history with
+    // different weeks charts correctly after the sample-data swap.
+    const weeks = [...new Set(metrics.flatMap((m) => m.history.map((h) => h.week_start)))].sort();
+    return weeks.map((week) => {
+      const judged = metrics
         .map((m) => statusAt(m, week))
         .filter((s): s is boolean => s != null);
       const on = judged.filter(Boolean).length;
@@ -184,7 +190,7 @@ export default function Metrics() {
         judged: judged.length,
       };
     });
-  }, [data]);
+  }, [metrics]);
 
   if (isPending)
     return (
@@ -194,15 +200,28 @@ export default function Metrics() {
     );
   if (error)
     return <p role="alert">Could not load metrics: {error.message}</p>;
-  if (!data?.length) return <p>No metrics yet.</p>;
+  if (!metrics?.length) return <p>No metrics yet.</p>;
 
-  const scored = data.filter((m) => m.status != null);
+  const scored = metrics.filter((m) => m.status != null);
   const onTrack = scored.filter((m) => m.status === "on_track").length;
   const behind = scored.length - onTrack;
-  const weekChange = overall[overall.length - 1].on - overall[overall.length - 2].on;
-  const goals = data.filter((m) => m.kind === "goal");
+  const weekChange =
+    overall.length >= 2
+      ? overall[overall.length - 1].on - overall[overall.length - 2].on
+      : null;
+  const latestWeek = metrics
+    .map((m) => m.latest_week)
+    .filter((w): w is string => w != null)
+    .sort()
+    .at(-1);
+  const weekLabel = latestWeek
+    ? new Date(`${latestWeek}T00:00:00Z`).toLocaleDateString("en-US", {
+        month: "short", day: "numeric", year: "numeric", timeZone: "UTC",
+      })
+    : null;
+  const goals = metrics.filter((m) => m.kind === "goal");
   const trend = (key: string) =>
-    data.find((m) => m.metric_key === key)?.history.map((h) => ({
+    metrics.find((m) => m.metric_key === key)?.history.map((h) => ({
       week: h.week_start.slice(5),
       value: h.value,
     })) ?? [];
@@ -214,8 +233,9 @@ export default function Metrics() {
           The Daily Martin Metrics
         </h2>
         <p className="text-sm text-muted-foreground">
-          Weekly Wealth Check · week of Dec 13, 2026 · sample data until
-          Lakebase is live
+          Weekly Wealth Check
+          {weekLabel && <> · week of {weekLabel}</>}
+          {data?.isSample && <> · sample data until Lakebase is live</>}
         </p>
       </div>
 
@@ -225,7 +245,9 @@ export default function Metrics() {
           ["Behind", String(behind), "text-negative"],
           [
             "Week change",
-            `${weekChange > 0 ? "+" : ""}${weekChange}`,
+            weekChange == null
+              ? "—"
+              : `${weekChange > 0 ? "+" : ""}${weekChange}`,
             "text-accent-brass",
           ],
         ].map(([label, value, color]) => (
@@ -299,7 +321,7 @@ export default function Metrics() {
       </section>
 
       {PILLARS.map(([key, label]) => {
-        const rows = data.filter((m) => m.wealth === key && m.kind === "metric");
+        const rows = metrics.filter((m) => m.wealth === key && m.kind === "metric");
         if (!rows.length) return null;
         const judged = rows.filter((m) => m.status != null);
         const on = judged.filter((m) => m.status === "on_track").length;
