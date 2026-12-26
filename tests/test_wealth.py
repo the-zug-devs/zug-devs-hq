@@ -98,7 +98,8 @@ def test_value_upsert(monkeypatch):
                            fromlist=["dialect"]).dialect()))
 
 
-def test_list_metrics_and_history_mocked():
+def test_list_metrics_and_history_mocked(monkeypatch):
+    monkeypatch.setenv("ZUG_API_KEY", "test-key")
     from decimal import Decimal
     row = {"metric_key": "hindi_days_1w", "name": "Hindi", "wealth": "mental",
            "kind": "metric", "unit": "days", "target_value": Decimal(6),
@@ -112,9 +113,10 @@ def test_list_metrics_and_history_mocked():
                       source="manual")
     session.scalars.return_value.all.return_value = [point]
     _override(session)
-    r = client.get("/api/wealth/metrics")
+    r = client.get("/api/wealth/metrics", headers={"X-API-Key": "test-key"})
     assert r.status_code == 200 and r.json()[0]["status"] == "on_track"
-    r = client.get("/api/wealth/metrics/hindi_days_1w/history")
+    r = client.get("/api/wealth/metrics/hindi_days_1w/history",
+                   headers={"X-API-Key": "test-key"})
     assert r.json() == [{"week_start": "2026-12-20", "value": 6.0,
                          "source": "manual"}]
 
@@ -122,7 +124,9 @@ def test_list_metrics_and_history_mocked():
 def test_metrics_503_when_db_unconfigured(monkeypatch):
     monkeypatch.delenv("DATABASE_URL", raising=False)
     monkeypatch.delenv("PGHOST", raising=False)
-    assert client.get("/api/wealth/metrics").status_code == 503
+    monkeypatch.setenv("ZUG_API_KEY", "test-key")
+    r = client.get("/api/wealth/metrics", headers={"X-API-Key": "test-key"})
+    assert r.status_code == 503
 
 
 def test_value_unknown_metric_key_rejected(monkeypatch):

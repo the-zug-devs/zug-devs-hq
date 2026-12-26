@@ -202,17 +202,61 @@
         ],
         "summary": "List Metrics",
         "operationId": "list_metrics_api_wealth_metrics_get",
+        "parameters": [
+          {
+            "name": "x-api-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          },
+          {
+            "name": "x-ms-client-principal",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Ms-Client-Principal"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
+                  "type": "array",
                   "items": {
                     "$ref": "#/components/schemas/MetricStatus"
                   },
-                  "type": "array",
                   "title": "Response List Metrics Api Wealth Metrics Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -235,6 +279,38 @@
             "schema": {
               "type": "string",
               "title": "Key"
+            }
+          },
+          {
+            "name": "x-api-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          },
+          {
+            "name": "x-ms-client-principal",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Ms-Client-Principal"
             }
           }
         ],
@@ -289,6 +365,22 @@
                 }
               ],
               "title": "X-Api-Key"
+            }
+          },
+          {
+            "name": "x-ms-client-principal",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Ms-Client-Principal"
             }
           }
         ],
@@ -352,6 +444,22 @@
               ],
               "title": "X-Api-Key"
             }
+          },
+          {
+            "name": "x-ms-client-principal",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Ms-Client-Principal"
+            }
           }
         ],
         "requestBody": {
@@ -393,7 +501,7 @@
     "/api/health": {
       "get": {
         "summary": "Health",
-        "description": "Liveness probe used by CI, tests, and deploy health checks.",
+        "description": "Liveness probe used by CI, tests, and deploy health checks.\nExempted from Easy Auth in Terraform; returns no personal data.",
         "operationId": "health_api_health_get",
         "responses": {
           "200": {

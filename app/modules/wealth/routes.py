@@ -15,7 +15,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.auth import require_api_key
+from app.auth import require_wealth_read, require_wealth_write
 from app.db import get_session as _get_session
 from app.modules.wealth.models import MetricDefinition, MetricValue
 
@@ -126,7 +126,8 @@ def get_session():
 SessionDep = Annotated[Session, Depends(get_session)]
 
 
-@router.get("/metrics", response_model=list[MetricStatus])
+@router.get("/metrics", response_model=list[MetricStatus],
+            dependencies=[Depends(require_wealth_read)])
 def list_metrics(session: SessionDep) -> list[MetricStatus]:
     try:
         rows = session.execute(text(
@@ -145,7 +146,8 @@ def list_metrics(session: SessionDep) -> list[MetricStatus]:
     return out
 
 
-@router.get("/metrics/{key}/history", response_model=list[HistoryPoint])
+@router.get("/metrics/{key}/history", response_model=list[HistoryPoint],
+            dependencies=[Depends(require_wealth_read)])
 def history(key: str, session: SessionDep) -> list[HistoryPoint]:
     rows = session.scalars(
         select(MetricValue).where(MetricValue.metric_key == key)
@@ -154,7 +156,7 @@ def history(key: str, session: SessionDep) -> list[HistoryPoint]:
                          source=r.source) for r in rows]
 
 
-@router.post("/values", status_code=202, dependencies=[Depends(require_api_key)])
+@router.post("/values", status_code=202, dependencies=[Depends(require_wealth_write)])
 def upsert_value(v: ValueIn, session: SessionDep) -> dict:
     """Idempotent upsert on (metric_key, week_start).
 
@@ -181,7 +183,7 @@ def upsert_value(v: ValueIn, session: SessionDep) -> dict:
 
 
 @router.post("/definitions", status_code=201,
-             dependencies=[Depends(require_api_key)])
+             dependencies=[Depends(require_wealth_write)])
 def new_definition(d: DefinitionIn,
                    session: SessionDep) -> dict:
     """SCD2: close current version at valid_from, insert next version."""

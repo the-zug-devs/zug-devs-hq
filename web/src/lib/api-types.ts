@@ -192,6 +192,7 @@ export interface paths {
         /**
          * Health
          * @description Liveness probe used by CI, tests, and deploy health checks.
+         *     Exempted from Easy Auth in Terraform; returns no personal data.
          */
         get: operations["health_api_health_get"];
         put?: never;
@@ -581,7 +582,10 @@ export interface operations {
     list_metrics_api_wealth_metrics_get: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "x-api-key"?: string | null;
+                "x-ms-client-principal"?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -596,12 +600,24 @@ export interface operations {
                     "application/json": components["schemas"]["MetricStatus"][];
                 };
             };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
         };
     };
     history_api_wealth_metrics__key__history_get: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "x-api-key"?: string | null;
+                "x-ms-client-principal"?: string | null;
+            };
             path: {
                 key: string;
             };
@@ -634,6 +650,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-api-key"?: string | null;
+                "x-ms-client-principal"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -671,6 +688,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-api-key"?: string | null;
+                "x-ms-client-principal"?: string | null;
             };
             path?: never;
             cookie?: never;

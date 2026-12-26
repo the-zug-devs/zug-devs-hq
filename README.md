@@ -68,17 +68,53 @@ Lakebase, and rolls a new Container Apps revision
 the live image tag. Until the Azure OIDC variables are configured,
 the deploy workflow skips with a notice so CI stays green.
 
-## Write authentication
+## Authentication (decided 2026-12-25)
 
-All `POST` endpoints require an `X-API-Key` header matching the
-`ZUG_API_KEY` environment variable, compared in constant time. Writes
-**fail closed**: if `ZUG_API_KEY` is unset, every write is refused with
-503. Set the key as a Container Apps secret via Terraform's sensitive
-`zug_api_key` variable (and in the caller's secret store) — never
-commit it.
-Generate one with e.g. `openssl rand -hex 32`. Reads (`GET`) are currently unauthenticated on the public Container
-Apps endpoint; whether they need Entra ID in front of ACA is an open
-decision, noted here so it is made deliberately.
+**Entra Easy Auth for humans, API key for machines.**
+
+- Azure Container Apps Easy Auth (Microsoft Entra ID) gates the
+  browser surface: unauthenticated browser requests redirect to
+  Entra login, and only Martin's account is assigned to the app
+  registration. Setup steps live in zug-devs-infra
+  `docs/entra-easy-auth.md`.
+- `/api/wealth/*` and `/api/health` are exempted from Easy Auth at
+  the edge (`excludedPaths`), so Muse can pull and push metrics
+  without a browser session. The app authorizes wealth routes
+  itself: every read and write accepts **either** the Easy Auth
+  principal header (`X-MS-CLIENT-PRINCIPAL`, injected by ACA for an
+  Entra-authenticated browser — the SPA path) **or** a valid
+  `X-API-Key` matching `ZUG_API_KEY` (the machine path, read +
+  write). Neither → 401.
+- Principal-header trust is gated behind
+  `ZUG_TRUST_EASY_AUTH_HEADERS=true`, set only in the ACA
+  environment. The header is trustworthy only because ACA's auth
+  sidecar strips/overwrites it at the edge and there is no
+  direct-to-container path on ACA external ingress; anywhere else
+  (local dev, other hosts) a spoofed header is ignored.
+- Gym/food `POST`s keep the API-key-only gate; their reads sit
+  behind Easy Auth. Extending the dual-auth pattern to them is a
+  small follow-up if Muse needs machine access there.
+- Writes **fail closed**: no trusted principal and `ZUG_API_KEY`
+  unset → 503, never silently open.
+- Interactive docs (`/docs`, `/redoc`, `/openapi.json`) are disabled
+  when `ZUG_ENV=production` (set by Terraform in ACA); local dev
+  keeps them.
+
+### API key hygiene
+
+- Generate 32+ random bytes: `openssl rand -hex 32`.
+- Store it in exactly two places: the ACA secret (via Terraform's
+  sensitive `zug_api_key` variable, fed from a GitHub secret) and
+  Muse's secure vault. Never commit it, never paste it in chat.
+- Rotation: generate a new key, update the GitHub secret + Muse
+  vault, run the Terraform plan/approve/apply to roll the ACA
+  secret, verify a machine read with the new key, done. The old key
+  stops working the moment the new revision is live.
+- Blast radius of a leak: read + write of metrics (and gym/food
+  stub writes) only. It is not an Entra credential and grants no
+  Azure access. ACA has no built-in rate limiting on the exempted
+  paths; with 256-bit key entropy, brute force is infeasible, and
+  rotation is the response to any suspected leak.
 
 ## API types
 

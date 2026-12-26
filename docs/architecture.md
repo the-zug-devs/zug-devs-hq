@@ -45,6 +45,8 @@ flowchart LR
 | Infrastructure | Terraform in zug-devs-infra | Plan → show → approve → apply; state in ADLS Gen2, outside Terraform |
 | Images | GHCR | Free for public packages; no ACR cost |
 | Secrets | Container Apps secrets, fed by Terraform sensitive variables | `DATABASE_URL`, `ZUG_API_KEY`; writes fail closed until set |
+| Human auth | ACA Easy Auth (Entra ID), decided 2026-12-25 | Browser surface Entra-gated, only Martin's account assigned; `/api/wealth/*` + `/api/health` exempted at the edge |
+| Machine auth | API key (`X-API-Key`) | Muse reads + writes wealth metrics; app accepts principal header OR key on wealth routes |
 
 ## Cost at personal scale
 
@@ -87,8 +89,10 @@ from Git cannot use it, and no price or migration path is published.
 
 ACA gives the same container true scale-to-zero today, at ~$0. The
 trade is leaving the Databricks garden for the app tier: no workspace
-OAuth, no Unity Catalog identity — auth is the app's own API key (and
-Entra ID in front of ACA if reads ever need it). Lakebase practice,
+OAuth, no Unity Catalog identity — auth is Entra Easy Auth in front
+of ACA for humans plus the app's own API key for machine access
+(decided 2026-12-25; see README "Authentication" and zug-devs-infra
+`docs/entra-easy-auth.md`). Lakebase practice,
 branching, and the Databricks portfolio story are kept where they
 matter: the data tier.
 
@@ -124,8 +128,10 @@ current design blocks it.
 ## Open items before first deploy
 
 - Bootstrap state storage (`scripts/bootstrap-state.sh`), fill
-  `backend.tf`, Entra app registration + OIDC federated credentials,
-  GitHub variables, `production` environment reviewers.
+  `backend.tf`, Entra app registrations (OIDC for GitHub Actions +
+  Easy Auth for the app, per zug-devs-infra
+  `docs/entra-easy-auth.md`), GitHub variables/secrets,
+  `production` environment reviewers.
 - Paste workflow files into both repos (the Muse GitHub App has no
   workflows permission).
 - Create the Lakebase project in the workspace; set `DATABASE_URL`
