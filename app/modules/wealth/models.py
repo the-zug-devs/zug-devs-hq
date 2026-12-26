@@ -1,13 +1,17 @@
 """SQLAlchemy models — source of truth for the wealth schema.
 
-Alembic migrations are generated/hand-written against these models;
-views and the partial unique index live in the initial migration
+Martin's design (2026-12-26): auto-increment bigint PKs on every table
+(industry standard, his explicit call); raw occurrences stored in
+metric_event / metric_reading, judgments derived at read time — no
+weekly rollup table. Alembic migrations are hand-written against these
+models; views and the partial unique index live in migrations
 (autogenerate does not handle them).
 """
 
 from datetime import date, datetime
 
 from sqlalchemy import (
+    BigInteger,
     Boolean,
     CheckConstraint,
     Date,
@@ -29,6 +33,8 @@ class Base(DeclarativeBase):
 
 
 class MetricDefinition(Base):
+    """SCD2 definition; one current version per metric_key."""
+
     __tablename__ = "metric_definition"
     __table_args__ = (
         UniqueConstraint("metric_key", "version"),
@@ -36,12 +42,15 @@ class MetricDefinition(Base):
               unique=True, postgresql_where=text("is_current")),
         CheckConstraint("kind IN ('goal','metric')"),
         CheckConstraint("comparison IN ('gte','lte','eq')"),
+        CheckConstraint(
+            "aggregation IS NULL OR aggregation IN "
+            "('count','sum','avg','latest','diff','ratio')"),
         CheckConstraint("valid_to IS NULL OR valid_to > valid_from"),
         CheckConstraint("is_current = (valid_to IS NULL)"),
         {"schema": "wealth"},
     )
 
-    id: Mapped[int] = mapped_column(primary_key=True)
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     metric_key: Mapped[str] = mapped_column(String, index=True)
     version: Mapped[int] = mapped_column(Integer)
     name: Mapped[str] = mapped_column(String)
@@ -53,6 +62,10 @@ class MetricDefinition(Base):
     window_days: Mapped[int | None] = mapped_column(Integer, nullable=True)
     aggregation: Mapped[str | None] = mapped_column(String, nullable=True)
     formula_text: Mapped[str] = mapped_column(Text)
+    # Visibility is data: paper-facing queries filter in_paper; the app
+    # shows everything. Doctor cadence rows are in_paper=false.
+    in_paper: Mapped[bool] = mapped_column(
+        Boolean, default=True, server_default=text("true"))
     valid_from: Mapped[date] = mapped_column(Date)
     valid_to: Mapped[date | None] = mapped_column(Date, nullable=True)
     is_current: Mapped[bool] = mapped_column(Boolean, default=True)
@@ -60,17 +73,47 @@ class MetricDefinition(Base):
         DateTime(timezone=True), server_default=func.now())
 
 
-class MetricValue(Base):
-    __tablename__ = "metric_value"
+class MetricEvent(Base):
+    """Raw occurrence: something that happened (workout, dentist visit).
+
+    No definition-version column — the version judging an event derives
+    by temporal join on valid_from/valid_to. Unique
+    (metric_key, occurred_at, source) makes ingestion idempotent.
+    """
+
+    __tablename__ = "metric_event"
     __table_args__ = (
-        UniqueConstraint("metric_key", "week_start"),
-        Index("metric_value_key_week", "metric_key", "week_start"),
+        UniqueConstraint("metric_key", "occurred_at", "source"),
+        Index("metric_event_key_time", "metric_key", "occurred_at"),
         {"schema": "wealth"},
     )
 
-    id: Mapped[int] = mapped_column(primary_key=True)
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     metric_key: Mapped[str] = mapped_column(String)
-    week_start: Mapped[date] = mapped_column(Date)  # Sunday
+    occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    magnitude: Mapped[float | None] = mapped_column(Numeric, nullable=True)
+    source: Mapped[str] = mapped_column(String, default="manual")
+    recorded_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now())
+
+
+class MetricReading(Base):
+    """Raw measurement: a state measured at a time (weight, net worth).
+
+    Same identity rules as MetricEvent: bigint PK, idempotent unique
+    (metric_key, measured_at, source), no stored definition version.
+    """
+
+    __tablename__ = "metric_reading"
+    __table_args__ = (
+        UniqueConstraint("metric_key", "measured_at", "source"),
+        Index("metric_reading_key_time", "metric_key", "measured_at"),
+        {"schema": "wealth"},
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    metric_key: Mapped[str] = mapped_column(String)
+    measured_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     value: Mapped[float] = mapped_column(Numeric)
     source: Mapped[str] = mapped_column(String, default="manual")
     recorded_at: Mapped[datetime] = mapped_column(

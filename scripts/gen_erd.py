@@ -29,7 +29,9 @@ def render() -> str:
             key = " PK" if col.primary_key else ""
             lines.append(f"        {typ} {col.name}{key}")
         lines.append("    }")
-    lines.append("    wealth_metric_definition ||--o{ wealth_metric_value"
+    lines.append("    wealth_metric_definition ||--o{ wealth_metric_event"
+                 " : \"metric_key (logical)\"")
+    lines.append("    wealth_metric_definition ||--o{ wealth_metric_reading"
                  " : \"metric_key (logical)\"")
     lines += ["```", ""]
     return "\n".join(lines)

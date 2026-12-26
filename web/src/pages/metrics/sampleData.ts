@@ -101,9 +101,41 @@ const S: Seed[] = [
   ["empty_sundays_4w","Empty Sundays in the last 4 weeks","time","metric","sundays",3,"gte",28,"Kept Sundays 10AM–4PM; from Jan 3, 2027.", []],
 ];
 
-export const SAMPLE_METRICS: MetricStatus[] = S.map(
+const WEEKLY: MetricStatus[] = S.map(
   ([metric_key,name,wealth,kind,unit,target_value,comparison,window_days,formula_text,values]) =>
     derive({ metric_key,name,wealth,kind,unit,target_value,comparison,
-             window_days,aggregation:null,formula_text,definition_version:1,
+             window_days,aggregation:null,formula_text,in_paper:true,
+             definition_version:1,last_event_at:null,due_date:null,
              history:hist(values) }),
 );
+
+// Doctor cadence rows (sample last-done dates): ordinary count metrics
+// in Physical Wealth, in_paper=false — app-only, excluded from the
+// weekly tiles/achievement/pillar counts. Due = last event + window.
+function cadence(
+  metric_key: string, name: string, window_days: number,
+  last_event_at: string | null, due_date: string | null,
+  status: MetricStatus["status"],
+): MetricStatus {
+  return {
+    metric_key, name, wealth: "physical", kind: "metric", unit: "visits",
+    target_value: 1, comparison: "gte", window_days,
+    aggregation: "count",
+    formula_text: `1 visit per ${window_days} days; app-only.`,
+    in_paper: false, definition_version: 1,
+    latest_week: null, latest_value: last_event_at ? 1 : null,
+    last_event_at, due_date, status, history: [],
+  };
+}
+
+const CADENCE: MetricStatus[] = [
+  cadence("dentist_cleaning", "Dentist cleaning", 182,
+          "2026-07-08T09:00:00Z", "2027-01-06", "on_track"),
+  cadence("annual_physical", "Annual physical", 365,
+          "2026-11-17T10:00:00Z", "2027-11-17", "on_track"),
+  cadence("dermatologist", "Dermatologist", 1095,
+          "2024-03-12T11:00:00Z", "2027-03-12", "on_track"),
+  cadence("eye_exam", "Eye exam", 365, null, null, null),
+];
+
+export const SAMPLE_METRICS: MetricStatus[] = [...WEEKLY, ...CADENCE];

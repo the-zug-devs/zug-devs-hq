@@ -12,7 +12,8 @@ from app.modules.wealth.routes import get_session
 client = TestClient(app)
 PRINCIPAL = {"X-MS-CLIENT-PRINCIPAL": "eyJhdXRoX3R5cCI6ImFhZCJ9"}
 KEY = {"X-API-Key": "test-key"}
-VALUE = {"metric_key": "hindi_days_1w", "week_start": "2026-12-20", "value": 6}
+EVENT = {"metric_key": "hindi_days_1w",
+         "occurred_at": "2026-12-20T12:00:00Z", "source": "duolingo"}
 
 
 @pytest.fixture
@@ -60,19 +61,19 @@ def test_wealth_get_principal_ignored_without_trust_flag(session, monkeypatch):
 def test_wealth_write_dual_auth(session, monkeypatch):
     monkeypatch.setenv("ZUG_API_KEY", "test-key")
     monkeypatch.setenv("ZUG_TRUST_EASY_AUTH_HEADERS", "true")
-    assert client.post("/api/wealth/values", json=VALUE,
+    assert client.post("/api/wealth/events", json=EVENT,
                        headers=KEY).status_code == 202
-    assert client.post("/api/wealth/values", json=VALUE,
+    assert client.post("/api/wealth/events", json=EVENT,
                        headers=PRINCIPAL).status_code == 202
-    assert client.post("/api/wealth/values", json=VALUE).status_code == 401
+    assert client.post("/api/wealth/events", json=EVENT).status_code == 401
 
 
 def test_wealth_write_fail_closed_without_key_or_principal(session, monkeypatch):
     monkeypatch.delenv("ZUG_API_KEY", raising=False)
     monkeypatch.delenv("ZUG_TRUST_EASY_AUTH_HEADERS", raising=False)
-    assert client.post("/api/wealth/values", json=VALUE).status_code == 503
+    assert client.post("/api/wealth/events", json=EVENT).status_code == 503
     # A spoofed principal does not rescue it without the trust flag.
-    r = client.post("/api/wealth/values", json=VALUE, headers=PRINCIPAL)
+    r = client.post("/api/wealth/events", json=EVENT, headers=PRINCIPAL)
     assert r.status_code == 503
 
 

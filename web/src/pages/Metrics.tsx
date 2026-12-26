@@ -59,7 +59,8 @@ function fmt(m: MetricStatus, v: number | null): string {
 }
 
 function statusAt(m: MetricStatus, week: string): boolean | null {
-  if (m.kind !== "metric" || m.target_value == null || !m.comparison)
+  // in_paper=false rows never enter weekly judgment (tiles/achievement).
+  if (!m.in_paper || m.kind !== "metric" || m.target_value == null || !m.comparison)
     return null;
   const p = m.history.find((h) => h.week_start === week);
   if (!p) return null;
@@ -90,11 +91,13 @@ function Sparkline({ m }: { m: MetricStatus }) {
   );
 }
 
-function Chip({ status }: { status: MetricStatus["status"] }) {
+function Chip({ status, noRecord }: {
+  status: MetricStatus["status"]; noRecord?: boolean;
+}) {
   if (!status)
     return (
       <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
-        Not yet tracking
+        {noRecord ? "No record" : "Not yet tracking"}
       </span>
     );
   return (
@@ -111,19 +114,42 @@ function Chip({ status }: { status: MetricStatus["status"] }) {
   );
 }
 
-function MetricRow({ m }: { m: MetricStatus }) {
+// Cadence-style rows: long-window count metrics (doctor visits) render
+// as due dates inside their pillar, not weekly current/target rows.
+function isCadence(m: MetricStatus): boolean {
+  return m.aggregation === "count" && (m.window_days ?? 0) > 28;
+}
+
+function cadenceText(m: MetricStatus, refWeek: string | null): string {
+  if (!m.last_event_at || !m.due_date) return "No record yet";
+  const last = new Date(m.last_event_at).toLocaleDateString("en-US", {
+    month: "short", day: "numeric", year: "numeric", timeZone: "UTC",
+  });
+  const ref = refWeek ? new Date(`${refWeek}T00:00:00Z`) : new Date();
+  const days = Math.round(
+    (new Date(`${m.due_date}T00:00:00Z`).getTime() - ref.getTime()) / 864e5);
+  const due = days >= 0 ? `due in ${days} days` : `overdue by ${-days} days`;
+  return `Last ${last} · ${due}`;
+}
+
+function MetricRow({ m, refWeek }: { m: MetricStatus; refWeek: string | null }) {
+  const cadence = isCadence(m);
   return (
     <div className="flex items-center gap-3 border-b py-2.5 last:border-0">
       <div className="min-w-0 flex-1">
         <p className="text-sm font-medium">{m.name}</p>
         <p className="text-xs text-muted-foreground">
-          Current {fmt(m, m.latest_value)} · Target {fmt(m, m.target_value)}
+          {cadence
+            ? cadenceText(m, refWeek)
+            : <>Current {fmt(m, m.latest_value)} · Target {fmt(m, m.target_value)}</>}
         </p>
       </div>
-      <div className="hidden shrink-0 sm:block">
-        <Sparkline m={m} />
-      </div>
-      <Chip status={m.status} />
+      {!cadence && (
+        <div className="hidden shrink-0 sm:block">
+          <Sparkline m={m} />
+        </div>
+      )}
+      <Chip status={m.status} noRecord={cadence && !m.last_event_at} />
     </div>
   );
 }
@@ -202,7 +228,7 @@ export default function Metrics() {
     return <p role="alert">Could not load metrics: {error.message}</p>;
   if (!metrics?.length) return <p>No metrics yet.</p>;
 
-  const scored = metrics.filter((m) => m.status != null);
+  const scored = metrics.filter((m) => m.in_paper && m.status != null);
   const onTrack = scored.filter((m) => m.status === "on_track").length;
   const behind = scored.length - onTrack;
   const weekChange =
@@ -323,7 +349,7 @@ export default function Metrics() {
       {PILLARS.map(([key, label]) => {
         const rows = metrics.filter((m) => m.wealth === key && m.kind === "metric");
         if (!rows.length) return null;
-        const judged = rows.filter((m) => m.status != null);
+        const judged = rows.filter((m) => m.in_paper && m.status != null);
         const on = judged.filter((m) => m.status === "on_track").length;
         return (
           <section key={key} aria-label={label}>
@@ -342,7 +368,7 @@ export default function Metrics() {
             <Card>
               <CardContent className="py-1">
                 {rows.map((m) => (
-                  <MetricRow key={m.metric_key} m={m} />
+                  <MetricRow key={m.metric_key} m={m} refWeek={latestWeek ?? null} />
                 ))}
               </CardContent>
             </Card>

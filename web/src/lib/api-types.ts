@@ -111,7 +111,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Metrics */
+        /**
+         * List Metrics
+         * @description Current definitions with judgment derived from the raw layer.
+         *
+         *     ?in_paper=true is the paper-facing query; default returns all rows
+         *     (the app shows cadence rows inside their pillar).
+         */
         get: operations["list_metrics_api_wealth_metrics_get"];
         put?: never;
         post?: never;
@@ -128,7 +134,14 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** History */
+        /**
+         * History
+         * @description Weekly judged series derived from raw events/readings.
+         *
+         *     Each point judges the definition version valid that week, as of
+         *     the end of the Sun–Sat week. Weeks with no derivable figure are
+         *     omitted. Capped at the trailing 104 weeks.
+         */
         get: operations["history_api_wealth_metrics__key__history_get"];
         put?: never;
         post?: never;
@@ -138,7 +151,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/wealth/values": {
+    "/api/wealth/events": {
         parameters: {
             query?: never;
             header?: never;
@@ -148,14 +161,30 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Upsert Value
-         * @description Idempotent upsert on (metric_key, week_start).
-         *
-         *     Rejects values for metric keys with no definition (422, matching
-         *     FastAPI's validation style) instead of storing orphans the read
-         *     views would never surface.
+         * Upsert Event
+         * @description Idempotent upsert on (metric_key, occurred_at, source).
          */
-        post: operations["upsert_value_api_wealth_values_post"];
+        post: operations["upsert_event_api_wealth_events_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/wealth/readings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upsert Reading
+         * @description Idempotent upsert on (metric_key, measured_at, source).
+         */
+        post: operations["upsert_reading_api_wealth_readings_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -211,7 +240,7 @@ export interface components {
          * Aggregation
          * @enum {string}
          */
-        Aggregation: "sum" | "avg" | "latest" | "diff" | "ratio";
+        Aggregation: "count" | "sum" | "avg" | "latest" | "diff" | "ratio";
         /**
          * Comparison
          * @enum {string}
@@ -252,10 +281,32 @@ export interface components {
             /** Formula Text */
             formula_text: string;
             /**
+             * In Paper
+             * @default true
+             */
+            in_paper: boolean;
+            /**
              * Valid From
              * Format: date
              */
             valid_from: string;
+        };
+        /** EventIn */
+        EventIn: {
+            /** Metric Key */
+            metric_key: string;
+            /**
+             * Occurred At
+             * Format: date-time
+             */
+            occurred_at: string;
+            /** Magnitude */
+            magnitude?: number | null;
+            /**
+             * Source
+             * @default manual
+             */
+            source: string;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -349,12 +400,18 @@ export interface components {
             aggregation: components["schemas"]["Aggregation"] | null;
             /** Formula Text */
             formula_text: string;
+            /** In Paper */
+            in_paper: boolean;
             /** Definition Version */
             definition_version: number;
             /** Latest Week */
             latest_week: string | null;
             /** Latest Value */
             latest_value: number | null;
+            /** Last Event At */
+            last_event_at: string | null;
+            /** Due Date */
+            due_date: string | null;
             /** Status */
             status: string | null;
         };
@@ -364,6 +421,23 @@ export interface components {
             lifts: components["schemas"]["LiftProgression"][];
             /** Note */
             note: string;
+        };
+        /** ReadingIn */
+        ReadingIn: {
+            /** Metric Key */
+            metric_key: string;
+            /**
+             * Measured At
+             * Format: date-time
+             */
+            measured_at: string;
+            /** Value */
+            value: number;
+            /**
+             * Source
+             * @default manual
+             */
+            source: string;
         };
         /** SessionLog */
         SessionLog: {
@@ -406,23 +480,6 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
-        };
-        /** ValueIn */
-        ValueIn: {
-            /** Metric Key */
-            metric_key: string;
-            /**
-             * Week Start
-             * Format: date
-             */
-            week_start: string;
-            /** Value */
-            value: number;
-            /**
-             * Source
-             * @default manual
-             */
-            source: string;
         };
         /**
          * Wealth
@@ -581,7 +638,9 @@ export interface operations {
     };
     list_metrics_api_wealth_metrics_get: {
         parameters: {
-            query?: never;
+            query?: {
+                in_paper?: boolean | null;
+            };
             header?: {
                 "x-api-key"?: string | null;
                 "x-ms-client-principal"?: string | null;
@@ -645,7 +704,7 @@ export interface operations {
             };
         };
     };
-    upsert_value_api_wealth_values_post: {
+    upsert_event_api_wealth_events_post: {
         parameters: {
             query?: never;
             header?: {
@@ -657,7 +716,45 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ValueIn"];
+                "application/json": components["schemas"]["EventIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upsert_reading_api_wealth_readings_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-api-key"?: string | null;
+                "x-ms-client-principal"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReadingIn"];
             };
         };
         responses: {

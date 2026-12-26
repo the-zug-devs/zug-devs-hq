@@ -168,9 +168,9 @@ ruff check app tests scripts
 2. **Food** (second): inventory counts, running-short warnings, subscription
    cadence. The app shows counts; it never orders anything.
 3. **Wealth metrics**: EAV + SCD2 schema in Lakebase — see
-   [docs/wealth-schema.md](docs/wealth-schema.md). Formula stored as
-   descriptive text + structured fields, weekly raw values; both
-   decisions revisitable. Real values seed only into paid Lakebase,
+   [docs/wealth-schema.md](docs/wealth-schema.md). Raw events/readings
+   stored, judgments derived; `in_paper` keeps doctor cadence rows
+   app-only. Real values seed only into paid Lakebase,
    never Free Edition (training-on-data clause).
 4. Later modules as they earn their place: cards, poker.
 

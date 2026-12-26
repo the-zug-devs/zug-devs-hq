@@ -1,35 +1,49 @@
-# Wealth metrics schema (EAV + SCD2)
+# Wealth metrics schema (EAV + SCD2, raw events/readings)
 
-Decisions (revisitable): formula stored as descriptive text + structured
-fields (`window_days`, `aggregation`), judgment derived in views/code —
-not executable SQL. Values are weekly raw, `week_start` = Sunday of the
-Sun–Sat week. Daily raw values can be added later as a second table
-without breaking this one.
+Martin's design (2026-12-26), after debating composite natural keys:
 
-> Sensitivity note: the README says nothing financial/medical belongs on
-> Databricks Free Edition (training-on-data clause). Net worth / weight /
-> heart-rate values are exactly that. Schema-as-code is fine; decide
-> before seeding real values into Lakebase.
+- **Auto-increment bigint PKs on every table** — industry standard, his
+  explicit call. Natural identity lives in unique constraints.
+- **Raw occurrences stored, judgments derived.** No weekly rollup
+  table: things that happen go in `metric_event`, measurements in
+  `metric_reading`. Change a target/window and history re-judges
+  correctly, because nothing was pre-aggregated.
+- **No cadence kind.** "Dentist once every 6 months" is an ordinary
+  metric: target 1, `comparison=gte`, `window_days=182`,
+  `aggregation=count`.
+- **`in_paper` boolean** on the definition (default true, SCD2
+  versioned). Visibility is data: paper-facing queries filter
+  `in_paper=true`; the app shows everything. Doctor rows
+  (`dentist_cleaning` 182d, `annual_physical` 365d, `dermatologist`
+  1095d, `eye_exam` 365d — all Physical Wealth) are `in_paper=false`:
+  rendered in their pillar as due-date rows, excluded from weekly KPI
+  tiles, achievement, and pillar counts.
+
+> Sensitivity note: nothing financial/medical belongs on Databricks
+> Free Edition (training-on-data clause). Schema-as-code is fine;
+> real values go to paid Lakebase only.
 
 ## Tooling
 
 SQLAlchemy models (`app/modules/wealth/models.py`) are the source of
 truth. Alembic migrations (`alembic/versions/`) are hand-written where
 autogenerate is weak (views, partial unique index). Seed definitions
-are a **data migration** (0002), not a script, so the deploy migration
-step guarantees definitions exist wherever the schema does. Migrations
-run as a **deploy step** (`alembic upgrade head` in deploy.yml,
-guard-skipped without the DATABASE_URL secret), never at app startup.
+are **data migrations** (0002 weekly metrics, 0003 doctor cadence),
+not scripts, so the deploy migration step guarantees definitions
+exist wherever the schema does. Migrations run as a **deploy step**
+(`alembic upgrade head` in deploy.yml, guard-skipped without the
+DATABASE_URL secret), never at app startup.
 
 The ERD in [erd.md](erd.md) is generated from the models by
 `scripts/gen_erd.py` (`make erd`, pre-commit hook); CI regenerates it
-and fails if it differs, keeping it constantly up-to-date.
+and fails if it differs.
 
 ## Layout
 
 ```mermaid
 erDiagram
-  metric_definition ||--o{ metric_value : "metric_key"
+  metric_definition ||--o{ metric_event : "metric_key"
+  metric_definition ||--o{ metric_reading : "metric_key"
   metric_definition {
     bigint id PK
     text metric_key "stable slug"
@@ -41,46 +55,76 @@ erDiagram
     numeric target_value "NULL = unset"
     text comparison "gte|lte|eq"
     int window_days
-    text aggregation "sum|avg|latest|diff|ratio"
+    text aggregation "count|sum|avg|latest|diff|ratio"
     text formula_text "definition of record"
+    boolean in_paper "false = app-only"
     date valid_from
     date valid_to "NULL = current"
     boolean is_current
   }
-  metric_value {
+  metric_event {
     bigint id PK
     text metric_key
-    date week_start "Sunday"
-    numeric value "raw"
+    timestamptz occurred_at
+    numeric magnitude "optional"
+    text source
+    timestamptz recorded_at
+  }
+  metric_reading {
+    bigint id PK
+    text metric_key
+    timestamptz measured_at
+    numeric value
     text source
     timestamptz recorded_at
   }
 ```
 
-Views: `current_definition` (is_current rows), `metric_status` (current
-definition + latest value + derived binary status; goals/unset/missing
-get NULL status), `weekly_history` (values joined to current names).
-Uniqueness: `(metric_key, version)`, one current per key (partial
-unique index), `(metric_key, week_start)` for values.
+Uniqueness: definition `(metric_key, version)` + one current per key
+(partial unique index); event `(metric_key, occurred_at, source)`;
+reading `(metric_key, measured_at, source)` — the latter two make
+ingestion an idempotent upsert. Events/readings carry **no definition
+version**: the judging version derives by temporal join on
+`valid_from`/`valid_to`. View: `current_definition` only; derivation
+lives in code (`app/modules/wealth/derive.py`), not SQL views.
+
+## Aggregation semantics
+
+Judged figure as of a moment, trailing window `(as_of - window_days,
+as_of]`:
+
+| aggregation | reads | figure |
+|---|---|---|
+| `count` | events | events in window; no events ever → NULL (no record, not behind); events exist, none in window → 0 |
+| `sum` | readings | sum in window; no readings ever → NULL; none in window → 0 |
+| `avg` | readings | mean in window; empty → NULL |
+| `latest` | readings | most recent reading ≤ as_of (window ignored) |
+| `diff` | readings | mean in window − mean in preceding window of same length; either side empty → NULL |
+| `ratio` | readings | latest reading, stored precomputed by its source |
+
+Goals use `avg`/`latest` and never get a status; `count` on a goal
+and `count`/`diff` without `window_days` are rejected 422 at
+definition POST. Due date for count metrics = last event +
+`window_days`.
 
 ## SCD2 flow — changing a target
 
-Sleep target 7h50m → 8h effective 2027-01-03: POST /api/wealth/definitions
-closes v1 (`valid_to=2027-01-03, is_current=false`) and inserts v2 with
-the new target. Old weeks can still be judged against v1 by joining on
-`week_start >= valid_from AND (valid_to IS NULL OR week_start < valid_to)`.
-Nothing is overwritten; the definition history is the audit trail.
+Workouts 3×/week → 4×/week: POST /api/wealth/definitions closes v1
+(`valid_to`, `is_current=false`) and inserts v2. History derives each
+week under the version valid that week (temporal join); nothing is
+overwritten. Flipping `in_paper` is likewise a new version.
 
 ## Adding a metric
 
-Insert one definition row (POST /definitions) and start posting values
-(POST /values, idempotent upsert per week). No migration, no new column.
+Insert one definition row (POST /definitions), then post raw data:
+POST /events for occurrences, POST /readings for measurements —
+idempotent upserts, unknown `metric_key` rejected 422. No migration,
+no new column. GET /metrics derives status for all rows
+(`?in_paper=true` for the paper); GET /metrics/{key}/history derives
+the weekly judged series (trailing 104 weeks).
 
 ## Deriving judgment
 
-Raw values only are stored. Status = compare judged figure to
-`target_value` via `comparison` → `on_track`/`behind` (binary, no Close
-tier). Goals (body weight, resting heart rate, net worth) never get a
-status. Windowed judging (trailing 4-week sums, vacation adjustment)
-happens in the reader using `window_days`/`aggregation`/`formula_text`;
-`metric_status` compares the latest weekly raw value as a first cut.
+Status = judged figure vs `target_value` via `comparison` →
+`on_track`/`behind` (binary, no Close tier); goals, unset targets,
+and no-record rows get NULL. Vacation adjustment remains reader-side.

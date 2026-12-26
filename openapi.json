@@ -201,8 +201,25 @@
           "wealth"
         ],
         "summary": "List Metrics",
+        "description": "Current definitions with judgment derived from the raw layer.\n\n?in_paper=true is the paper-facing query; default returns all rows\n(the app shows cadence rows inside their pillar).",
         "operationId": "list_metrics_api_wealth_metrics_get",
         "parameters": [
+          {
+            "name": "in_paper",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "In Paper"
+            }
+          },
           {
             "name": "x-api-key",
             "in": "header",
@@ -270,6 +287,7 @@
           "wealth"
         ],
         "summary": "History",
+        "description": "Weekly judged series derived from raw events/readings.\n\nEach point judges the definition version valid that week, as of\nthe end of the Sun\u2013Sat week. Weeks with no derivable figure are\nomitted. Capped at the trailing 104 weeks.",
         "operationId": "history_api_wealth_metrics__key__history_get",
         "parameters": [
           {
@@ -342,14 +360,14 @@
         }
       }
     },
-    "/api/wealth/values": {
+    "/api/wealth/events": {
       "post": {
         "tags": [
           "wealth"
         ],
-        "summary": "Upsert Value",
-        "description": "Idempotent upsert on (metric_key, week_start).\n\nRejects values for metric keys with no definition (422, matching\nFastAPI's validation style) instead of storing orphans the read\nviews would never surface.",
-        "operationId": "upsert_value_api_wealth_values_post",
+        "summary": "Upsert Event",
+        "description": "Idempotent upsert on (metric_key, occurred_at, source).",
+        "operationId": "upsert_event_api_wealth_events_post",
         "parameters": [
           {
             "name": "x-api-key",
@@ -389,7 +407,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ValueIn"
+                "$ref": "#/components/schemas/EventIn"
               }
             }
           }
@@ -402,7 +420,85 @@
                 "schema": {
                   "type": "object",
                   "additionalProperties": true,
-                  "title": "Response Upsert Value Api Wealth Values Post"
+                  "title": "Response Upsert Event Api Wealth Events Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/wealth/readings": {
+      "post": {
+        "tags": [
+          "wealth"
+        ],
+        "summary": "Upsert Reading",
+        "description": "Idempotent upsert on (metric_key, measured_at, source).",
+        "operationId": "upsert_reading_api_wealth_readings_post",
+        "parameters": [
+          {
+            "name": "x-api-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          },
+          {
+            "name": "x-ms-client-principal",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Ms-Client-Principal"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReadingIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Upsert Reading Api Wealth Readings Post"
                 }
               }
             }
@@ -525,6 +621,7 @@
       "Aggregation": {
         "type": "string",
         "enum": [
+          "count",
           "sum",
           "avg",
           "latest",
@@ -657,6 +754,11 @@
             "minLength": 1,
             "title": "Formula Text"
           },
+          "in_paper": {
+            "type": "boolean",
+            "title": "In Paper",
+            "default": true
+          },
           "valid_from": {
             "type": "string",
             "format": "date",
@@ -674,6 +776,42 @@
           "valid_from"
         ],
         "title": "DefinitionIn"
+      },
+      "EventIn": {
+        "properties": {
+          "metric_key": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$",
+            "title": "Metric Key"
+          },
+          "occurred_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Occurred At"
+          },
+          "magnitude": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Magnitude"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source",
+            "default": "manual"
+          }
+        },
+        "type": "object",
+        "required": [
+          "metric_key",
+          "occurred_at"
+        ],
+        "title": "EventIn"
       },
       "HTTPValidationError": {
         "properties": {
@@ -904,6 +1042,10 @@
             "type": "string",
             "title": "Formula Text"
           },
+          "in_paper": {
+            "type": "boolean",
+            "title": "In Paper"
+          },
           "definition_version": {
             "type": "integer",
             "title": "Definition Version"
@@ -931,6 +1073,30 @@
             ],
             "title": "Latest Value"
           },
+          "last_event_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Event At"
+          },
+          "due_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due Date"
+          },
           "status": {
             "anyOf": [
               {
@@ -955,9 +1121,12 @@
           "window_days",
           "aggregation",
           "formula_text",
+          "in_paper",
           "definition_version",
           "latest_week",
           "latest_value",
+          "last_event_at",
+          "due_date",
           "status"
         ],
         "title": "MetricStatus"
@@ -982,6 +1151,36 @@
           "note"
         ],
         "title": "Progression"
+      },
+      "ReadingIn": {
+        "properties": {
+          "metric_key": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$",
+            "title": "Metric Key"
+          },
+          "measured_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Measured At"
+          },
+          "value": {
+            "type": "number",
+            "title": "Value"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source",
+            "default": "manual"
+          }
+        },
+        "type": "object",
+        "required": [
+          "metric_key",
+          "measured_at",
+          "value"
+        ],
+        "title": "ReadingIn"
       },
       "SessionLog": {
         "properties": {
@@ -1087,36 +1286,6 @@
           "type"
         ],
         "title": "ValidationError"
-      },
-      "ValueIn": {
-        "properties": {
-          "metric_key": {
-            "type": "string",
-            "pattern": "^[a-z][a-z0-9_]*$",
-            "title": "Metric Key"
-          },
-          "week_start": {
-            "type": "string",
-            "format": "date",
-            "title": "Week Start"
-          },
-          "value": {
-            "type": "number",
-            "title": "Value"
-          },
-          "source": {
-            "type": "string",
-            "title": "Source",
-            "default": "manual"
-          }
-        },
-        "type": "object",
-        "required": [
-          "metric_key",
-          "week_start",
-          "value"
-        ],
-        "title": "ValueIn"
       },
       "Wealth": {
         "type": "string",

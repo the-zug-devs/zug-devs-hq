@@ -40,8 +40,20 @@ describe("Metrics page", () => {
     expect(screen.getByText("6/6 on track")).toBeInTheDocument();
     expect(screen.getByText("Weight change in the last week")).toBeInTheDocument();
     expect(screen.getByText(/current \+0\.4 lbs · target -1\.0 lbs/i)).toBeInTheDocument();
-    expect(screen.getAllByText("On track").length).toBe(10); // 9 chips + tile label
+    expect(screen.getAllByText("On track").length).toBe(13); // 9 weekly + 3 cadence chips + tile label
     expect(screen.getAllByText("Behind").length).toBe(9); // 8 chips + tile label
     expect(screen.getAllByText("Not yet tracking").length).toBeGreaterThan(0);
+  });
+
+  it("shows doctor cadence rows in Physical, excluded from weekly counts", async () => {
+    renderWithQuery(<Metrics />, "/metrics");
+    expect(await screen.findByText("Dentist cleaning")).toBeInTheDocument();
+    expect(screen.getByText(/last jul 8, 2026 · due in 24 days/i)).toBeInTheDocument();
+    expect(screen.getByText("Annual physical")).toBeInTheDocument();
+    expect(screen.getByText("Dermatologist")).toBeInTheDocument();
+    expect(screen.getByText("Eye exam")).toBeInTheDocument();
+    expect(screen.getByText("No record")).toBeInTheDocument();
+    // Tiles and pillar header stay weekly-only: 9/8 and Physical 1/6.
+    expect(screen.getByText("1/6 on track")).toBeInTheDocument();
   });
 });
