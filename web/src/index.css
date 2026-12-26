@@ -30,16 +30,16 @@
   --muted-foreground: #6b5d52;
   --accent: #ede3cc;
   --accent-foreground: #5c2e2e; /* oxblood */
-  --accent-brass: #c9a227; /* gilt */
+  --accent-brass: #9c7214; /* gilt, deepened for contrast (3.8:1 on parchment) */
   --border: #e0d5b8;
   --input: #e0d5b8;
-  --ring: #c9a227; /* gilt */
+  --ring: #9c7214; /* gilt, deepened */
   --positive: #5c2e2e; /* oxblood: on-track */
   --positive-foreground: #f5efe0;
   --negative: #9b2226; /* behind/negative only */
   --negative-foreground: #f5efe0;
   --chart-1: #5c2e2e; /* oxblood */
-  --chart-2: #b08a1e; /* gilt, deepened for line contrast */
+  --chart-2: #9c7214; /* gilt, deepened for line contrast */
 }
 
 .dark {
