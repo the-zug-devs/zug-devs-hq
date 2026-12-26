@@ -59,8 +59,9 @@ function fmt(m: MetricStatus, v: number | null): string {
 }
 
 function statusAt(m: MetricStatus, week: string): boolean | null {
-  // in_paper=false rows never enter weekly judgment (tiles/achievement).
-  if (!m.in_paper || m.kind !== "metric" || m.target_value == null || !m.comparison)
+  // in_paper excludes from the printed paper only; the app is the
+  // complete view, so cadence rows count here like any metric.
+  if (m.kind !== "metric" || m.target_value == null || !m.comparison)
     return null;
   const p = m.history.find((h) => h.week_start === week);
   if (!p) return null;
@@ -228,7 +229,7 @@ export default function Metrics() {
     return <p role="alert">Could not load metrics: {error.message}</p>;
   if (!metrics?.length) return <p>No metrics yet.</p>;
 
-  const scored = metrics.filter((m) => m.in_paper && m.status != null);
+  const scored = metrics.filter((m) => m.status != null);
   const onTrack = scored.filter((m) => m.status === "on_track").length;
   const behind = scored.length - onTrack;
   const weekChange =
@@ -349,7 +350,7 @@ export default function Metrics() {
       {PILLARS.map(([key, label]) => {
         const rows = metrics.filter((m) => m.wealth === key && m.kind === "metric");
         if (!rows.length) return null;
-        const judged = rows.filter((m) => m.in_paper && m.status != null);
+        const judged = rows.filter((m) => m.status != null);
         const on = judged.filter((m) => m.status === "on_track").length;
         return (
           <section key={key} aria-label={label}>

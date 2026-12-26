@@ -13,11 +13,13 @@ Martin's design (2026-12-26), after debating composite natural keys:
   `aggregation=count`.
 - **`in_paper` boolean** on the definition (default true, SCD2
   versioned). Visibility is data: paper-facing queries filter
-  `in_paper=true`; the app shows everything. Doctor rows
-  (`dentist_cleaning` 182d, `annual_physical` 365d, `dermatologist`
-  1095d, `eye_exam` 365d — all Physical Wealth) are `in_paper=false`:
-  rendered in their pillar as due-date rows, excluded from weekly KPI
-  tiles, achievement, and pillar counts.
+  `in_paper=true` — it excludes from the printed paper only. The web
+  UI is the complete view: `in_paper=false` rows count in the app's
+  KPI tiles, pillar counts, and achievement like any metric
+  (no-record rows stay unscored). Doctor rows (`dentist_cleaning`
+  182d, `annual_physical` 365d, `dermatologist` 1095d, `eye_exam`
+  365d — all Physical Wealth) are `in_paper=false`, rendered in their
+  pillar as due-date rows.
 
 > Sensitivity note: nothing financial/medical belongs on Databricks
 > Free Edition (training-on-data clause). Schema-as-code is fine;
@@ -28,11 +30,17 @@ Martin's design (2026-12-26), after debating composite natural keys:
 SQLAlchemy models (`app/modules/wealth/models.py`) are the source of
 truth. Alembic migrations (`alembic/versions/`) are hand-written where
 autogenerate is weak (views, partial unique index). Seed definitions
-are **data migrations** (0002 weekly metrics, 0003 doctor cadence),
-not scripts, so the deploy migration step guarantees definitions
-exist wherever the schema does. Migrations run as a **deploy step**
-(`alembic upgrade head` in deploy.yml, guard-skipped without the
-DATABASE_URL secret), never at app startup.
+are **data in the initial migration**, not a script, so the deploy
+migration step guarantees definitions exist wherever the schema does.
+Migrations run as a **deploy step** (`alembic upgrade head` in
+deploy.yml, guard-skipped without the DATABASE_URL secret), never at
+app startup.
+
+Migrations were **squashed pre-first-deploy (2026-12-26)**: no
+database had ever been created anywhere, so the original
+0001+0002+0003 chain was replaced by a single initial migration
+(`0001`) creating the final schema and all 28 seed definitions
+directly. From first deploy onward, migrations are append-only.
 
 The ERD in [erd.md](erd.md) is generated from the models by
 `scripts/gen_erd.py` (`make erd`, pre-commit hook); CI regenerates it

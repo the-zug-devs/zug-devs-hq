@@ -6,7 +6,9 @@
 //
 // Latest week mirrors the recorded Sunday check of Dec 20, 2026
 // (week starting Sun Dec 13): weight 237.8 (+0.4), RHR 61.6,
-// net worth $784,763.17, 9 on track / 8 behind (+1 vs prior week).
+// net worth $784,763.17, 9 weekly on track / 8 behind; app tiles
+// add 3 on-track doctor cadence rows (in_paper=false counts in the
+// app) = 12 on track / 8 behind (+1 vs prior week).
 // Earlier weeks are plausible sample series, not recorded history.
 
 import type { components } from "@/lib/api-types";
@@ -110,8 +112,12 @@ const WEEKLY: MetricStatus[] = S.map(
 );
 
 // Doctor cadence rows (sample last-done dates): ordinary count metrics
-// in Physical Wealth, in_paper=false — app-only, excluded from the
-// weekly tiles/achievement/pillar counts. Due = last event + window.
+// in Physical Wealth, in_paper=false — excluded from the printed
+// paper only; they DO count in app tiles/achievement/pillar counts
+// (the web UI is the complete view). Due = last event + window.
+// History: count-in-window = 1 for every sample week (all three
+// recorded visits are inside their windows throughout); eye exam has
+// no record, so no history and no status — unscored.
 function cadence(
   metric_key: string, name: string, window_days: number,
   last_event_at: string | null, due_date: string | null,
@@ -124,7 +130,8 @@ function cadence(
     formula_text: `1 visit per ${window_days} days; app-only.`,
     in_paper: false, definition_version: 1,
     latest_week: null, latest_value: last_event_at ? 1 : null,
-    last_event_at, due_date, status, history: [],
+    last_event_at, due_date, status,
+    history: last_event_at ? hist(WEEKS.map(() => 1)) : [],
   };
 }
 
