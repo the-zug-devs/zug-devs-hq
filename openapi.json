@@ -1,0 +1,1313 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Zug Devs HQ",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/api/gym/today": {
+      "get": {
+        "tags": [
+          "gym"
+        ],
+        "summary": "Today",
+        "description": "Stub brief. TODO: derive from the most recent logged session.",
+        "operationId": "today_api_gym_today_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TodayBrief"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/gym/sessions": {
+      "post": {
+        "tags": [
+          "gym"
+        ],
+        "summary": "Log Session",
+        "description": "Stub log endpoint. TODO: persist to the gym schema, advance rotation.",
+        "operationId": "log_session_api_gym_sessions_post",
+        "parameters": [
+          {
+            "name": "x-api-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionLog"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Log Session Api Gym Sessions Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/gym/progression": {
+      "get": {
+        "tags": [
+          "gym"
+        ],
+        "summary": "Progression",
+        "description": "Stub progression. TODO: per-lift history from the gym schema.",
+        "operationId": "progression_api_gym_progression_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Progression"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/food/inventory": {
+      "get": {
+        "tags": [
+          "food"
+        ],
+        "summary": "Inventory",
+        "description": "Stub inventory. TODO: read from the food schema in Lakebase.",
+        "operationId": "inventory_api_food_inventory_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Inventory"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/food/counts": {
+      "post": {
+        "tags": [
+          "food"
+        ],
+        "summary": "Record Count",
+        "description": "Stub count endpoint. TODO: persist to the food schema.",
+        "operationId": "record_count_api_food_counts_post",
+        "parameters": [
+          {
+            "name": "x-api-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CountUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Record Count Api Food Counts Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/wealth/metrics": {
+      "get": {
+        "tags": [
+          "wealth"
+        ],
+        "summary": "List Metrics",
+        "description": "Current definitions with judgment derived from the raw layer.\n\n?in_paper=true is the paper-facing query; default returns all rows\n(the app shows cadence rows inside their pillar).",
+        "operationId": "list_metrics_api_wealth_metrics_get",
+        "parameters": [
+          {
+            "name": "in_paper",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "In Paper"
+            }
+          },
+          {
+            "name": "x-api-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          },
+          {
+            "name": "x-ms-client-principal",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Ms-Client-Principal"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MetricStatus"
+                  },
+                  "title": "Response List Metrics Api Wealth Metrics Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/wealth/metrics/{key}/history": {
+      "get": {
+        "tags": [
+          "wealth"
+        ],
+        "summary": "History",
+        "description": "Weekly judged series derived from raw events/readings.\n\nEach point judges the definition version valid that week, as of\nthe end of the Sun\u2013Sat week. Weeks with no derivable figure are\nomitted. Capped at the trailing 104 weeks.",
+        "operationId": "history_api_wealth_metrics__key__history_get",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Key"
+            }
+          },
+          {
+            "name": "x-api-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          },
+          {
+            "name": "x-ms-client-principal",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Ms-Client-Principal"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/HistoryPoint"
+                  },
+                  "title": "Response History Api Wealth Metrics  Key  History Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/wealth/events": {
+      "post": {
+        "tags": [
+          "wealth"
+        ],
+        "summary": "Upsert Event",
+        "description": "Idempotent upsert on (user_id, metric_key, occurred_at, source).",
+        "operationId": "upsert_event_api_wealth_events_post",
+        "parameters": [
+          {
+            "name": "x-api-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          },
+          {
+            "name": "x-ms-client-principal",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Ms-Client-Principal"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EventIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Upsert Event Api Wealth Events Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/wealth/readings": {
+      "post": {
+        "tags": [
+          "wealth"
+        ],
+        "summary": "Upsert Reading",
+        "description": "Idempotent upsert on (user_id, metric_key, measured_at, source).",
+        "operationId": "upsert_reading_api_wealth_readings_post",
+        "parameters": [
+          {
+            "name": "x-api-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          },
+          {
+            "name": "x-ms-client-principal",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Ms-Client-Principal"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReadingIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Upsert Reading Api Wealth Readings Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/wealth/definitions": {
+      "post": {
+        "tags": [
+          "wealth"
+        ],
+        "summary": "New Definition",
+        "description": "SCD2: close current version at valid_from, insert next version.\n\nDefinitions are global (shared by all users) for now; per-user\ndefinitions are a future decision. The caller still resolves to\nan app_user so attribution/owner gating stays uniform.",
+        "operationId": "new_definition_api_wealth_definitions_post",
+        "parameters": [
+          {
+            "name": "x-api-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          },
+          {
+            "name": "x-ms-client-principal",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Ms-Client-Principal"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DefinitionIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response New Definition Api Wealth Definitions Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/health": {
+      "get": {
+        "summary": "Health",
+        "description": "Liveness probe used by CI, tests, and deploy health checks.\nExempted from Easy Auth in Terraform; returns no personal data.",
+        "operationId": "health_api_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Health Api Health Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Aggregation": {
+        "type": "string",
+        "enum": [
+          "count",
+          "sum",
+          "avg",
+          "latest",
+          "diff",
+          "ratio"
+        ],
+        "title": "Aggregation"
+      },
+      "Comparison": {
+        "type": "string",
+        "enum": [
+          "gte",
+          "lte",
+          "eq"
+        ],
+        "title": "Comparison"
+      },
+      "CountUpdate": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Name"
+          },
+          "quantity": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Quantity"
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Unit"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "description": "Client-supplied dedupe key"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "quantity",
+          "unit",
+          "idempotency_key"
+        ],
+        "title": "CountUpdate"
+      },
+      "DefinitionIn": {
+        "properties": {
+          "metric_key": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$",
+            "title": "Metric Key"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Name"
+          },
+          "wealth": {
+            "$ref": "#/components/schemas/Wealth"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/Kind"
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Unit"
+          },
+          "target_value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Value"
+          },
+          "comparison": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Comparison"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "window_days": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Window Days"
+          },
+          "aggregation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Aggregation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "formula_text": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Formula Text"
+          },
+          "in_paper": {
+            "type": "boolean",
+            "title": "In Paper",
+            "default": true
+          },
+          "valid_from": {
+            "type": "string",
+            "format": "date",
+            "title": "Valid From"
+          }
+        },
+        "type": "object",
+        "required": [
+          "metric_key",
+          "name",
+          "wealth",
+          "kind",
+          "unit",
+          "formula_text",
+          "valid_from"
+        ],
+        "title": "DefinitionIn"
+      },
+      "EventIn": {
+        "properties": {
+          "metric_key": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$",
+            "title": "Metric Key"
+          },
+          "occurred_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Occurred At"
+          },
+          "magnitude": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Magnitude"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source",
+            "default": "manual"
+          }
+        },
+        "type": "object",
+        "required": [
+          "metric_key",
+          "occurred_at"
+        ],
+        "title": "EventIn"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "HistoryPoint": {
+        "properties": {
+          "week_start": {
+            "type": "string",
+            "format": "date",
+            "title": "Week Start"
+          },
+          "value": {
+            "type": "number",
+            "title": "Value"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          }
+        },
+        "type": "object",
+        "required": [
+          "week_start",
+          "value",
+          "source"
+        ],
+        "title": "HistoryPoint"
+      },
+      "Inventory": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/InventoryItem"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "note": {
+            "type": "string",
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "note"
+        ],
+        "title": "Inventory"
+      },
+      "InventoryItem": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "quantity": {
+            "type": "number",
+            "title": "Quantity"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          },
+          "running_short": {
+            "type": "boolean",
+            "title": "Running Short",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "quantity",
+          "unit"
+        ],
+        "title": "InventoryItem"
+      },
+      "Kind": {
+        "type": "string",
+        "enum": [
+          "goal",
+          "metric"
+        ],
+        "title": "Kind"
+      },
+      "LiftProgression": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "points": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Points",
+            "description": "Dated top-set / can-do points, oldest first"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "LiftProgression"
+      },
+      "LiftTarget": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "target_weight": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Weight",
+            "description": "Target weight from last session's 'can do'"
+          },
+          "sets": {
+            "type": "integer",
+            "title": "Sets"
+          },
+          "reps": {
+            "type": "integer",
+            "title": "Reps"
+          },
+          "rack_height": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rack Height",
+            "description": "Rack pin height, e.g. 'safeties 13, cups 23'"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "sets",
+          "reps"
+        ],
+        "title": "LiftTarget"
+      },
+      "MetricStatus": {
+        "properties": {
+          "metric_key": {
+            "type": "string",
+            "title": "Metric Key"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "wealth": {
+            "$ref": "#/components/schemas/Wealth"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/Kind"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          },
+          "target_value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Value"
+          },
+          "comparison": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Comparison"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "window_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Window Days"
+          },
+          "aggregation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Aggregation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "formula_text": {
+            "type": "string",
+            "title": "Formula Text"
+          },
+          "in_paper": {
+            "type": "boolean",
+            "title": "In Paper"
+          },
+          "definition_version": {
+            "type": "integer",
+            "title": "Definition Version"
+          },
+          "latest_week": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Week"
+          },
+          "latest_value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Value"
+          },
+          "last_event_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Event At"
+          },
+          "due_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due Date"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "metric_key",
+          "name",
+          "wealth",
+          "kind",
+          "unit",
+          "target_value",
+          "comparison",
+          "window_days",
+          "aggregation",
+          "formula_text",
+          "in_paper",
+          "definition_version",
+          "latest_week",
+          "latest_value",
+          "last_event_at",
+          "due_date",
+          "status"
+        ],
+        "title": "MetricStatus"
+      },
+      "Progression": {
+        "properties": {
+          "lifts": {
+            "items": {
+              "$ref": "#/components/schemas/LiftProgression"
+            },
+            "type": "array",
+            "title": "Lifts"
+          },
+          "note": {
+            "type": "string",
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "lifts",
+          "note"
+        ],
+        "title": "Progression"
+      },
+      "ReadingIn": {
+        "properties": {
+          "metric_key": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$",
+            "title": "Metric Key"
+          },
+          "measured_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Measured At"
+          },
+          "value": {
+            "type": "number",
+            "title": "Value"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source",
+            "default": "manual"
+          }
+        },
+        "type": "object",
+        "required": [
+          "metric_key",
+          "measured_at",
+          "value"
+        ],
+        "title": "ReadingIn"
+      },
+      "SessionLog": {
+        "properties": {
+          "workout": {
+            "$ref": "#/components/schemas/WorkoutType"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "description": "Client-supplied dedupe key"
+          },
+          "completed": {
+            "type": "boolean",
+            "title": "Completed",
+            "default": true
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "workout",
+          "idempotency_key"
+        ],
+        "title": "SessionLog"
+      },
+      "TodayBrief": {
+        "properties": {
+          "workout": {
+            "$ref": "#/components/schemas/WorkoutType"
+          },
+          "lifts": {
+            "items": {
+              "$ref": "#/components/schemas/LiftTarget"
+            },
+            "type": "array",
+            "title": "Lifts"
+          },
+          "elliptical_miles": {
+            "type": "number",
+            "title": "Elliptical Miles",
+            "default": 1.0
+          },
+          "note": {
+            "type": "string",
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "workout",
+          "lifts",
+          "note"
+        ],
+        "title": "TodayBrief"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      },
+      "Wealth": {
+        "type": "string",
+        "enum": [
+          "physical",
+          "mental",
+          "time",
+          "financial",
+          "social"
+        ],
+        "title": "Wealth",
+        "description": "The five pillars; a typo must 422, not silently drop a metric\nfrom the frontend's pillar filter."
+      },
+      "WorkoutType": {
+        "type": "string",
+        "enum": [
+          "leg",
+          "chest",
+          "back"
+        ],
+        "title": "WorkoutType"
+      }
+    }
+  }
+}

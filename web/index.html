@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f5efe0" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0c1a17" />
+    <meta
+      name="description"
+      content="Zug Devs HQ — one personal platform app holding many tools: gym, food, and whatever comes next."
+    />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.svg" />
+    <title>Zug Devs HQ</title>
+    <script>
+      // Apply the theme before first paint (no flash of wrong theme).
+      // Keep in sync with src/lib/theme.ts: stored choice wins,
+      // otherwise follow the system preference.
+      (function () {
+        try {
+          var stored = window.localStorage.getItem("zug-devs-theme");
+          var dark =
+            stored === "dark" ||
+            (stored !== "light" &&
+              window.matchMedia("(prefers-color-scheme: dark)").matches);
+          if (dark) document.documentElement.classList.add("dark");
+          document.documentElement.style.colorScheme = dark
+            ? "dark"
+            : "light";
+        } catch (e) {
+          /* storage/media unavailable: default light */
+        }
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

@@ -1,0 +1,40 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Node / Vite
+node_modules/
+web/dist/
+.npm/
+*.tsbuildinfo
+coverage/
+web/.env
+web/.env.*
+
+# Environment / secrets
+.env
+.env.*
+!.env.example
+
+# Terraform (state lives in the infra repo, but never commit it anywhere)
+*.tfstate
+*.tfstate.*
+.terraform/
+
+# Databricks bundle local state
+.databricks/
+
+# Editors / OS
+.idea/
+.vscode/
+.DS_Store
+.ruff_cache/
+
+# Private seed data — real definitions live in DB only, never in repo
+private-seed/
+*seed-private*
+*private-seed*
+definitions.private.json

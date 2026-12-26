@@ -1,0 +1,170 @@
+@import "tailwindcss";
+
+/* Class-based dark mode: `.dark` on <html> (set pre-paint by the inline
+   script in index.html, toggled by ThemeToggle). */
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * Semantic design tokens (shadcn/ui variable names, plus positive /
+ * negative / chart). A palette swap is a variable change here only:
+ * components and charts reference these tokens, never raw colors.
+ *
+ * Split palette (Dec 25, 2026): light mode is
+ * "Bavarian Ledger" — parchment, oxblood, gilt; dark mode is
+ * "Verdigris Night" — green-black, verdigris, brass. The gilt/brass
+ * thread carries across the toggle. Status semantics are clear green
+ * (positive) / clear red (negative) in both modes; red is reserved
+ * for negative/behind states only — never a primary or button color.
+ */
+:root {
+  color-scheme: light;
+  --radius: 0.625rem;
+  --background: #f5efe0; /* parchment */
+  --foreground: #3b2f2f;
+  --card: #fffdf6; /* surface */
+  --card-foreground: #3b2f2f;
+  --primary: #5c2e2e; /* oxblood */
+  --primary-foreground: #f5efe0; /* parchment */
+  --secondary: #ede3cc;
+  --secondary-foreground: #3b2f2f;
+  --muted: #ede3cc;
+  --muted-foreground: #6b5d52;
+  --accent: #e7d9b8;
+  --accent-foreground: #5c2e2e; /* oxblood */
+  --accent-brass: #9c7214; /* gilt, deepened for contrast (3.8:1 on parchment) */
+  --border: #e0d5b8;
+  --input: #a8935f;
+  --ring: #9c7214; /* gilt, deepened */
+  --positive: #1e6b45; /* bottle green: on-track (green/red semantics) */
+  --positive-foreground: #f5efe0;
+  --negative: #c1272d; /* clear red: behind/negative only */
+  --negative-foreground: #f5efe0;
+  --chart-1: #5c2e2e; /* oxblood */
+  --chart-2: #9c7214; /* gilt, deepened for line contrast */
+  /* chart-3/4/5: extra series, inside the palette family and never
+     confusable with positive/negative (min ΔE 24 across chart+status) */
+  --chart-3: #7a6a53; /* slate-brown */
+  --chart-4: #a85d5d; /* oxblood tint (desaturated; not the behind red) */
+  --chart-5: #14524f; /* deep teal, distinct from bottle-green positive */
+  --chart-fill-opacity: 0.32; /* area fill: light needs more to stay warm */
+  --progress-track: #e3d5b4;
+}
+
+.dark {
+  color-scheme: dark;
+  --background: #0c1a17; /* green-black */
+  --foreground: #e6f0e9;
+  --card: #132620; /* surface */
+  --card-foreground: #e6f0e9;
+  --primary: #43aa8b; /* verdigris */
+  --primary-foreground: #0c1a17;
+  --secondary: #1b332b;
+  --secondary-foreground: #e6f0e9;
+  --muted: #1b332b;
+  --muted-foreground: #9db8ab;
+  --accent: #224237;
+  --accent-foreground: #e6f0e9;
+  --accent-brass: #c6a15b; /* brass */
+  --border: #24473c;
+  --input: #3d6b5c;
+  --ring: #43aa8b; /* verdigris */
+  --positive: #3ecf8e; /* clear green: on-track (green/red semantics) */
+  --positive-foreground: #0c1a17;
+  --negative: #ff6b5b; /* clear red: behind/negative only */
+  --negative-foreground: #0c1a17;
+  --chart-1: #43aa8b; /* verdigris */
+  --chart-2: #c6a15b; /* brass */
+  /* chart-3/4/5: extra series, inside the palette family and never
+     confusable with positive/negative (min ΔE 25 across chart+status) */
+  --chart-3: #a8e0c4; /* verdigris tint */
+  --chart-4: #edd9a8; /* brass tint */
+  --chart-5: #7fa8c9; /* slate-blue */
+  --chart-fill-opacity: 0.2; /* area fill: already rich in dark */
+  --progress-track: #24473c;
+}
+
+@theme inline {
+  --font-display: Georgia, "Iowan Old Style", "Times New Roman", serif;
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent-brass: var(--accent-brass);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-positive: var(--positive);
+  --color-positive-foreground: var(--positive-foreground);
+  --color-negative: var(--negative);
+  --color-negative-foreground: var(--negative-foreground);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-progress-track: var(--progress-track);
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-family: system-ui, sans-serif;
+  }
+  /* Selection in brand colors, not browser blue. */
+  ::selection {
+    background: var(--primary);
+    color: var(--primary-foreground);
+  }
+}
+
+/* Print always uses the Ledger light tokens, whatever the screen mode:
+   browsers drop backgrounds when printing, so dark-mode near-white text
+   would vanish on paper. */
+@media print {
+  :root,
+  .dark {
+  color-scheme: light;
+  --radius: 0.625rem;
+  --background: #f5efe0; /* parchment */
+  --foreground: #3b2f2f;
+  --card: #fffdf6; /* surface */
+  --card-foreground: #3b2f2f;
+  --primary: #5c2e2e; /* oxblood */
+  --primary-foreground: #f5efe0; /* parchment */
+  --secondary: #ede3cc;
+  --secondary-foreground: #3b2f2f;
+  --muted: #ede3cc;
+  --muted-foreground: #6b5d52;
+  --accent: #e7d9b8;
+  --accent-foreground: #5c2e2e; /* oxblood */
+  --accent-brass: #9c7214; /* gilt, deepened for contrast (3.8:1 on parchment) */
+  --border: #e0d5b8;
+  --input: #a8935f;
+  --ring: #9c7214; /* gilt, deepened */
+  --positive: #1e6b45; /* bottle green: on-track (green/red semantics) */
+  --positive-foreground: #f5efe0;
+  --negative: #c1272d; /* clear red: behind/negative only */
+  --negative-foreground: #f5efe0;
+  --chart-1: #5c2e2e; /* oxblood */
+  --chart-2: #9c7214; /* gilt, deepened for line contrast */
+  --chart-3: #7a6a53; /* slate-brown */
+  --chart-4: #a85d5d; /* oxblood tint */
+  --chart-5: #14524f; /* deep teal */
+  --chart-fill-opacity: 0.32;
+  --progress-track: #e3d5b4;
+  }
+}
