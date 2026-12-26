@@ -9,6 +9,7 @@ import {
 } from "react-router-dom";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import ThemeToggle from "@/components/ThemeToggle";
+import UserMenu from "@/components/UserMenu";
 import { Button } from "@/components/ui/button";
 import Food from "./pages/Food";
 import Gym from "./pages/Gym";
@@ -23,7 +24,7 @@ const PAGES = [
 function NotFound() {
   return (
     <div>
-      <h2 className="text-xl font-semibold">Page not found</h2>
+      <h2 className="font-display text-xl font-semibold">Page not found</h2>
       <p className="mt-2 text-sm text-muted-foreground">
         That tool does not exist yet.{" "}
         <Link to="/gym" className="underline">
@@ -43,16 +44,26 @@ function ToolNav() {
   // and leaving the nav invisible (white-on-white).
   const { pathname } = useLocation();
   return (
-    <nav className="mt-4 flex gap-2" aria-label="Tools">
+    <nav
+      className="mt-4 flex w-fit gap-1 rounded-full border border-border bg-secondary/60 p-1"
+      aria-label="Tools"
+    >
       {PAGES.map(({ to, label, icon: Icon }) => {
         const isActive = pathname === to || pathname.startsWith(`${to}/`);
         return (
-          <Button key={to} asChild variant="ghost" size="sm">
+          <Button
+            key={to}
+            asChild
+            variant="ghost"
+            size="sm"
+            className="rounded-full px-3.5"
+          >
             <NavLink
               to={to}
+              aria-current={isActive ? "page" : undefined}
               className={
                 isActive
-                  ? "bg-primary text-primary-foreground shadow hover:bg-primary/90 hover:text-primary-foreground"
+                  ? "bg-primary text-primary-foreground shadow-sm hover:bg-primary/90 hover:text-primary-foreground"
                   : "text-foreground"
               }
             >
@@ -68,13 +79,34 @@ function ToolNav() {
 
 export default function App() {
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8">
-      <header className="mb-6">
-        <div className="flex items-start justify-between gap-4">
-          <h1 className="text-3xl font-bold tracking-tight">Zug Devs HQ</h1>
-          <ThemeToggle />
+    <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
+      <header className="mb-7">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+            <span
+              aria-hidden
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary font-display text-lg sm:h-10 sm:w-10 sm:text-xl font-bold text-primary-foreground shadow-sm ring-1 ring-accent-brass/50"
+            >
+              Z
+            </span>
+            <div className="min-w-0">
+              <h1 className="font-display text-[22px] font-bold whitespace-nowrap tracking-tight sm:text-3xl">
+                Zug Devs HQ
+              </h1>
+              <p className="hidden text-xs font-medium tracking-[0.14em] text-muted-foreground uppercase sm:block">
+                Five kinds of wealth
+              </p>
+            </div>
+          </div>
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            <ThemeToggle />
+            <UserMenu />
+          </div>
         </div>
         <ToolNav />
+        <div className="mt-5 h-px bg-border" aria-hidden>
+          <div className="h-px w-24 bg-accent-brass" />
+        </div>
       </header>
       <main>
         <ErrorBoundary>

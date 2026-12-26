@@ -36,7 +36,9 @@ const tooltipProps = {
   contentStyle: {
     backgroundColor: "var(--card)",
     border: "1px solid var(--border)",
-    borderRadius: "0.5rem",
+    borderRadius: "0.625rem",
+    boxShadow: "0 8px 24px color-mix(in srgb, var(--foreground) 18%, transparent)",
+    fontSize: "0.8125rem",
     color: "var(--card-foreground)",
   },
   labelStyle: { color: "var(--card-foreground)" },
@@ -97,19 +99,21 @@ function Chip({ status, noRecord }: {
 }) {
   if (!status)
     return (
-      <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
+      <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground">
+        <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-muted-foreground/60" />
         {noRecord ? "No record" : "Not yet tracking"}
       </span>
     );
   return (
     <span
       className={cn(
-        "rounded-full px-2 py-0.5 text-xs font-medium",
+        "inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold",
         status === "on_track"
           ? "bg-positive text-positive-foreground"
           : "bg-negative text-negative-foreground",
       )}
     >
+      <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-current opacity-70" />
       {status === "on_track" ? "On track" : "Behind"}
     </span>
   );
@@ -136,10 +140,10 @@ function cadenceText(m: MetricStatus, refWeek: string | null): string {
 function MetricRow({ m, refWeek }: { m: MetricStatus; refWeek: string | null }) {
   const cadence = isCadence(m);
   return (
-    <div className="flex items-center gap-3 border-b py-2.5 last:border-0">
+    <div className="-mx-2 flex items-center gap-3 rounded-lg border-b border-border/70 px-2 py-3 transition-colors last:border-0 hover:bg-accent/40">
       <div className="min-w-0 flex-1">
         <p className="text-sm font-medium">{m.name}</p>
-        <p className="text-xs text-muted-foreground">
+        <p className="mt-0.5 text-xs text-muted-foreground">
           {cadence
             ? cadenceText(m, refWeek)
             : <>Current {fmt(m, m.latest_value)} · Target {fmt(m, m.target_value)}</>}
@@ -168,11 +172,11 @@ function GoalCard({ m }: { m: MetricStatus }) {
   return (
     <Card>
       <CardHeader className="pb-2">
-        <CardTitle className="text-base">{m.name}</CardTitle>
+        <CardTitle className="font-display text-base">{m.name}</CardTitle>
         <CardDescription>Goal — no verdict</CardDescription>
       </CardHeader>
       <CardContent>
-        <p className="text-3xl font-bold tracking-tight">{fmt(m, cur)}</p>
+        <p className="font-display text-4xl font-bold tracking-tight">{fmt(m, cur)}</p>
         <p className="mt-1 text-sm text-muted-foreground">
           Target {fmt(m, target)} · {fmt(m, toGo)} to go
           {change != null && (
@@ -186,7 +190,7 @@ function GoalCard({ m }: { m: MetricStatus }) {
           )}
         </p>
         <div className="mt-3 h-2 rounded-full bg-progress-track" aria-hidden>
-          <div className="h-2 rounded-full bg-primary" style={{ width: `${pct}%` }} />
+          <div className="h-2 rounded-full bg-accent-brass" style={{ width: `${pct}%` }} />
         </div>
         <div className="mt-2">
           <Sparkline m={m} />
@@ -221,13 +225,28 @@ export default function Metrics() {
 
   if (isPending)
     return (
-      <p className="text-muted-foreground" aria-live="polite">
-        Loading metrics…
-      </p>
+      <Card>
+        <CardContent className="py-10 text-center text-muted-foreground" aria-live="polite">
+          Loading metrics…
+        </CardContent>
+      </Card>
     );
   if (error)
-    return <p role="alert">Could not load metrics: {error.message}</p>;
-  if (!metrics?.length) return <p>No metrics yet.</p>;
+    return (
+      <Card>
+        <CardContent className="py-10 text-center" role="alert">
+          Could not load metrics: {error.message}
+        </CardContent>
+      </Card>
+    );
+  if (!metrics?.length)
+    return (
+      <Card>
+        <CardContent className="py-10 text-center text-muted-foreground">
+          No metrics yet.
+        </CardContent>
+      </Card>
+    );
 
   const scored = metrics.filter((m) => m.status != null);
   const onTrack = scored.filter((m) => m.status === "on_track").length;
@@ -254,36 +273,38 @@ export default function Metrics() {
     })) ?? [];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <div>
-        <h2 className="text-2xl font-bold tracking-tight">
+        <h2 className="font-display text-3xl font-bold tracking-tight">
           The Daily Martin Metrics
         </h2>
-        <p className="text-sm text-muted-foreground">
+        <p className="mt-1 text-sm text-muted-foreground">
           Weekly Wealth Check
           {weekLabel && <> · week of {weekLabel}</>}
           {data?.isSample && <> · sample data until Lakebase is live</>}
         </p>
       </div>
 
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-3 gap-3 sm:gap-4">
         {[
-          ["On track", String(onTrack), "text-positive"],
-          ["Behind", String(behind), "text-negative"],
+          ["On track", String(onTrack), "text-positive", "bg-positive"],
+          ["Behind", String(behind), "text-negative", "bg-negative"],
           [
             "Week change",
             weekChange == null
               ? "—"
               : `${weekChange > 0 ? "+" : ""}${weekChange}`,
             "text-accent-brass",
+            "bg-accent-brass",
           ],
-        ].map(([label, value, color]) => (
-          <Card key={label}>
-            <CardContent className="py-4 text-center">
-              <p className={`text-4xl font-bold tracking-tight ${color}`}>
+        ].map(([label, value, color, bar]) => (
+          <Card key={label} className="relative overflow-hidden">
+            <div aria-hidden className={`absolute inset-x-0 top-0 h-1 ${bar}`} />
+            <CardContent className="px-2 py-5 text-center sm:py-6">
+              <p className={`font-display text-4xl font-bold tracking-tight sm:text-5xl ${color}`}>
                 {value}
               </p>
-              <p className="mt-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+              <p className="mt-1.5 text-[10px] font-semibold tracking-[0.1em] whitespace-nowrap text-muted-foreground uppercase sm:text-xs sm:tracking-[0.14em]">
                 {label}
               </p>
             </CardContent>
@@ -292,7 +313,7 @@ export default function Metrics() {
       </div>
 
       <section aria-label="Goals">
-        <h3 className="mb-3 text-lg font-semibold">Goals</h3>
+        <h3 className="mb-3 font-display text-xl font-semibold">Goals</h3>
         <div className="grid gap-3 md:grid-cols-3">
           {goals.map((m) => (
             <GoalCard key={m.metric_key} m={m} />
@@ -301,11 +322,11 @@ export default function Metrics() {
       </section>
 
       <section aria-label="Achievement over time">
-        <h3 className="mb-3 text-lg font-semibold">Achievement over time</h3>
+        <h3 className="mb-3 font-display text-xl font-semibold">Achievement over time</h3>
         <div className="grid gap-3 lg:grid-cols-3">
           <Card>
             <CardHeader className="pb-2">
-              <CardTitle className="text-base">% on track by week</CardTitle>
+              <CardTitle className="font-display text-base">% on track by week</CardTitle>
               <CardDescription>Scored metrics only, binary status</CardDescription>
             </CardHeader>
             <CardContent>
@@ -328,7 +349,7 @@ export default function Metrics() {
           ).map(([key, title, color, tick]) => (
             <Card key={key}>
               <CardHeader className="pb-2">
-                <CardTitle className="text-base">{title}</CardTitle>
+                <CardTitle className="font-display text-base">{title}</CardTitle>
                 <CardDescription>Last 12 weeks</CardDescription>
               </CardHeader>
               <CardContent>
@@ -355,14 +376,14 @@ export default function Metrics() {
         return (
           <section key={key} aria-label={label}>
             <div className="mb-1 flex items-baseline justify-between">
-              <h3 className="text-lg font-semibold">{label}</h3>
-              <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+              <h3 className="font-display text-xl font-semibold">{label}</h3>
+              <span className="rounded-full bg-secondary px-2.5 py-1 text-[11px] font-semibold tracking-[0.12em] text-muted-foreground uppercase">
                 {judged.length ? `${on}/${judged.length} on track` : "not yet tracking"}
               </span>
             </div>
-            <div className="mb-3 h-1 rounded-full bg-progress-track" aria-hidden>
+            <div className="mb-3 h-1.5 rounded-full bg-progress-track" aria-hidden>
               <div
-                className="h-1 rounded-full bg-accent-brass"
+                className="h-1.5 rounded-full bg-accent-brass"
                 style={{ width: judged.length ? `${(on / judged.length) * 100}%` : "0%" }}
               />
             </div>
