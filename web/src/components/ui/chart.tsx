@@ -28,7 +28,7 @@ const ChartContainer = React.forwardRef<
       data-chart
       style={style}
       className={cn(
-        "[&_.recharts-cartesian-axis-tick_text]:fill-muted-foreground [&_.recharts-cartesian-grid_line]:stroke-border/50 text-xs",
+        "[&_.recharts-cartesian-axis-tick_text]:fill-muted-foreground [&_.recharts-cartesian-grid_line]:stroke-border text-xs",
         className,
       )}
       {...props}

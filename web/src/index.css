@@ -41,6 +41,12 @@
   --negative-foreground: #f5efe0;
   --chart-1: #5c2e2e; /* oxblood */
   --chart-2: #9c7214; /* gilt, deepened for line contrast */
+  /* chart-3/4/5: extra series, inside the palette family and never
+     confusable with positive/negative (min ΔE 24 across chart+status) */
+  --chart-3: #7a6a53; /* slate-brown */
+  --chart-4: #a85d5d; /* oxblood tint (desaturated; not the behind red) */
+  --chart-5: #14524f; /* deep teal, distinct from bottle-green positive */
+  --chart-fill-opacity: 0.32; /* area fill: light needs more to stay warm */
   --progress-track: #e3d5b4;
 }
 
@@ -68,6 +74,12 @@
   --negative-foreground: #0c1a17;
   --chart-1: #43aa8b; /* verdigris */
   --chart-2: #c6a15b; /* brass */
+  /* chart-3/4/5: extra series, inside the palette family and never
+     confusable with positive/negative (min ΔE 25 across chart+status) */
+  --chart-3: #a8e0c4; /* verdigris tint */
+  --chart-4: #edd9a8; /* brass tint */
+  --chart-5: #7fa8c9; /* slate-blue */
+  --chart-fill-opacity: 0.2; /* area fill: already rich in dark */
   --progress-track: #24473c;
 }
 
@@ -97,6 +109,9 @@
   --color-negative-foreground: var(--negative-foreground);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
   --color-progress-track: var(--progress-track);
 }
 
@@ -107,6 +122,11 @@
   body {
     @apply bg-background text-foreground antialiased;
     font-family: system-ui, sans-serif;
+  }
+  /* Selection in brand colors, not browser blue. */
+  ::selection {
+    background: var(--primary);
+    color: var(--primary-foreground);
   }
 }
 
@@ -140,6 +160,10 @@
   --negative-foreground: #f5efe0;
   --chart-1: #5c2e2e; /* oxblood */
   --chart-2: #9c7214; /* gilt, deepened for line contrast */
+  --chart-3: #7a6a53; /* slate-brown */
+  --chart-4: #a85d5d; /* oxblood tint */
+  --chart-5: #14524f; /* deep teal */
+  --chart-fill-opacity: 0.32;
   --progress-track: #e3d5b4;
   }
 }

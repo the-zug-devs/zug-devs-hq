@@ -266,7 +266,7 @@ export default function Metrics() {
                   <XAxis dataKey="week" tickLine={false} axisLine={false} />
                   <YAxis domain={[0, 100]} tickLine={false} axisLine={false} width={32} />
                   <Tooltip {...tooltipProps} formatter={(v) => [`${v}%`, "On track"]} />
-                  <Area isAnimationActive={false} type="monotone" dataKey="pct" stroke="var(--color-pct)" fill="var(--color-pct)" fillOpacity={0.2} />
+                  <Area isAnimationActive={false} type="monotone" dataKey="pct" stroke="var(--color-pct)" fill="var(--color-pct)" fillOpacity="var(--chart-fill-opacity)" />
                 </AreaChart>
               </ChartContainer>
             </CardContent>
