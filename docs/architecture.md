@@ -18,7 +18,7 @@ flowchart LR
 
     subgraph AZ["Azure subscription (pay-as-you-go, centralus)"]
         subgraph RG["rg-zug-devs"]
-            ACA["Azure Container Apps<br/>zug-devs-hq (prod) + zug-devs-hq-dev (dev)<br/>0.25 vCPU / 0.5 GiB, min replicas 0"]
+            ACA["Azure Container Apps<br/>zug-devs-hq-prd + zug-devs-hq-dev<br/>0.25 vCPU / 0.5 GiB, min replicas 0"]
             KV["Azure Key Vault<br/>per-env secrets, RBAC"]
             LOG["Log Analytics"]
             DBW["Azure Databricks workspace<br/>(Premium)"]
@@ -54,13 +54,13 @@ flowchart LR
 
 Two Container Apps in one ACA environment, same image, identical env
 var names (`LAKEBASE_DATABASE_URL`, `ZUG_DEVS_AGENT_API_KEY`), told
-apart by `ZUG_DEVS_ENVIRONMENT=prod|dev` — the UI badges dev. Dev is
+apart by `ZUG_DEVS_ENVIRONMENT=prd|dev` — the UI badges dev. Dev is
 **private staging**: its Lakebase branch is a copy-on-write clone of
 production, reset from parent (Lakebase App UI; no CLI/API reset) to
 refresh, so changes are proven against real data before prod. That
 means dev contains real data — Entra-gated like prod, but never
 demo, screenshot, or share it. Per-env secrets
-(`dev-lakebase-database-url`, `dev-zug-devs-agent-api-key`) and a
+(`lakebase-database-url-dev`, `zug-devs-agent-api-key-dev`; prod pair ends `-prd`) and a
 distinct dev agent key keep dev access from implying prod access.
 One Key Vault serves both; RBAC is vault-scoped (no per-secret
 RBAC), so isolation is by distinct secrets/identities, not vault

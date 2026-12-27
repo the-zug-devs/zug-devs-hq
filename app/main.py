@@ -99,7 +99,7 @@ def create_app() -> FastAPI:
             "status": "ok",
             "app": "zug-devs-hq",
             "version": VERSION,
-            # prod/dev set by Terraform (ZUG_DEVS_ENVIRONMENT); the
+            # prd/dev set by Terraform (ZUG_DEVS_ENVIRONMENT); the
             # UI badges dev so private staging is never
             # mistaken for prod. No personal data.
             "environment": os.environ.get("ZUG_DEVS_ENVIRONMENT", "local"),

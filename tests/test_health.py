@@ -16,7 +16,7 @@ def test_health():
     assert body["app"] == "zug-devs-hq"
     assert body["version"]
     assert body["modules"] == ["gym", "food", "wealth"]
-    assert body["environment"] in {"prod", "dev", "local"}
+    assert body["environment"] in {"prd", "dev", "local"}
 
 
 def test_health_environment_from_env(monkeypatch):
