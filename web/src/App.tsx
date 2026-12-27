@@ -81,7 +81,7 @@ function ToolNav() {
 }
 
 function EnvironmentBadge() {
-  // Dev is a show-off environment with sample data; badge it so it
+  // Dev is private staging with real prod data; badge it so it
   // is never mistaken for prod. Anything but an explicit "dev"
   // from /api/health renders nothing.
   const [environment, setEnvironment] = useState<string | null>(null);

@@ -22,7 +22,7 @@ flowchart LR
             KV["Azure Key Vault<br/>per-env secrets, RBAC"]
             LOG["Log Analytics"]
             DBW["Azure Databricks workspace<br/>(Premium)"]
-            LB[("Paid Lakebase<br/>production branch (real data)<br/>dev branch (sample data only)")]
+            LB[("Paid Lakebase<br/>production branch (real data)<br/>dev branch (prod clone, private staging)")]
             STATE[("ADLS Gen2 storage<br/>tfstate + data containers<br/>outside Terraform")]
         end
     end
@@ -55,12 +55,11 @@ flowchart LR
 Two Container Apps in one ACA environment, same image, identical env
 var names (`LAKEBASE_DATABASE_URL`, `ZUG_DEVS_AGENT_API_KEY`), told
 apart by `ZUG_DEVS_ENVIRONMENT=prod|dev` — the UI badges dev. Dev is
-the show-off/portfolio environment and contains **generic sample
-data only**: its Lakebase branch is created from an *empty* prod
-branch before prod is privately seeded (a branch is copy-on-write
-from its parent at creation), then seeded via
-`scripts/seed_sample_data.py`, which refuses to run unless
-`/api/health` reports `environment=dev`. Per-env secrets
+**private staging**: its Lakebase branch is a copy-on-write clone of
+production, reset from parent (Lakebase App UI; no CLI/API reset) to
+refresh, so changes are proven against real data before prod. That
+means dev contains real data — Entra-gated like prod, but never
+demo, screenshot, or share it. Per-env secrets
 (`dev-lakebase-database-url`, `dev-zug-devs-agent-api-key`) and a
 distinct dev agent key keep dev access from implying prod access.
 One Key Vault serves both; RBAC is vault-scoped (no per-secret
