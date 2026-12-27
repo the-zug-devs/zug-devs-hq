@@ -151,9 +151,9 @@ current design blocks it.
 ## Open items before first deploy
 
 - Bootstrap state storage (`scripts/bootstrap-state.sh`), fill
-  `backend.tf`, Entra app registrations (OIDC for GitHub Actions +
-  Easy Auth for the app, per zug-devs-infra
-  `docs/entra-easy-auth.md`), GitHub variables/secrets,
+  `backend.tf`, GitHub OIDC Entra registration (manual trust
+  anchor; the Easy Auth registration is Terraform-managed, per
+  zug-devs-infra `docs/entra-easy-auth.md`), GitHub variables/secrets,
   `production` environment reviewers.
 - Paste workflow files into both repos (the Muse GitHub App has no
   workflows permission).
