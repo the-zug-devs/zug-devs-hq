@@ -62,9 +62,12 @@ means dev contains real data — Entra-gated like prod, but never
 demo, screenshot, or share it. Per-env secrets
 (`lakebase-database-url-dev`, `zug-devs-agent-api-key-dev`; prod pair ends `-prd`) and a
 distinct dev agent key keep dev access from implying prod access.
-One Key Vault serves both; RBAC is vault-scoped (no per-secret
-RBAC), so isolation is by distinct secrets/identities, not vault
-boundary — documented in zug-devs-infra `terraform/dev.tf`.
+Two Key Vaults, one per environment (`kv-zug-devs-prd` /
+`kv-zug-devs-dev`): RBAC is vault-scoped (no per-secret RBAC),
+so separate vaults make it a real boundary — each app identity
+reads only its own vault, and the shared Entra client secret is
+stored as a copy in both. Documented in zug-devs-infra
+`terraform/keyvault.tf` + `terraform/dev.tf`.
 
 ## Cost at personal scale
 
