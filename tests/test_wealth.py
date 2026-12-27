@@ -95,7 +95,7 @@ def test_derive_readings():
 
 
 def test_writes_fail_closed_without_key(monkeypatch):
-    monkeypatch.delenv("ZUG_API_KEY", raising=False)
+    monkeypatch.delenv("ZUG_DEVS_AGENT_API_KEY", raising=False)
     monkeypatch.delenv("ZUG_TRUST_EASY_AUTH_HEADERS", raising=False)
     r = client.post("/api/wealth/events", json={
         "metric_key": "dentist_cleaning",
@@ -127,7 +127,7 @@ def _def(**over):
 
 
 def test_scd2_close_and_insert(monkeypatch):
-    monkeypatch.setenv("ZUG_API_KEY", "test-key")
+    monkeypatch.setenv("ZUG_DEVS_AGENT_API_KEY", "test-key")
     session = MagicMock()
     current = MagicMock(version=1, valid_from=date(2026, 12, 13))
     session.scalar.return_value = current
@@ -159,7 +159,7 @@ def test_scd2_close_and_insert(monkeypatch):
       "source": "fitbit"}),
 ])
 def test_raw_upsert_is_idempotent_shape(monkeypatch, path, body):
-    monkeypatch.setenv("ZUG_API_KEY", "test-key")
+    monkeypatch.setenv("ZUG_DEVS_AGENT_API_KEY", "test-key")
     session = MagicMock()
     session.scalar.return_value = MagicMock(id=7)
     _override(session)
@@ -180,7 +180,7 @@ def test_raw_upsert_is_idempotent_shape(monkeypatch, path, body):
       "value": 1}),
 ])
 def test_raw_unknown_metric_key_rejected(monkeypatch, path, body):
-    monkeypatch.setenv("ZUG_API_KEY", "test-key")
+    monkeypatch.setenv("ZUG_DEVS_AGENT_API_KEY", "test-key")
     session = MagicMock()
     session.scalar.return_value = None
     _override(session)
@@ -192,7 +192,7 @@ def test_raw_unknown_metric_key_rejected(monkeypatch, path, body):
 
 
 def test_list_metrics_derives_cadence_and_in_paper(monkeypatch):
-    monkeypatch.setenv("ZUG_API_KEY", "test-key")
+    monkeypatch.setenv("ZUG_DEVS_AGENT_API_KEY", "test-key")
     dentist = _def()
     eye = _def(metric_key="eye_exam", name="Eye exam", window_days=365)
     event = SimpleNamespace(
@@ -214,7 +214,7 @@ def test_list_metrics_derives_cadence_and_in_paper(monkeypatch):
 
 
 def test_history_derived_weekly(monkeypatch):
-    monkeypatch.setenv("ZUG_API_KEY", "test-key")
+    monkeypatch.setenv("ZUG_DEVS_AGENT_API_KEY", "test-key")
     definition = _def(metric_key="body_weight", name="Body weight",
                       kind="goal", unit="lbs", target_value=Decimal("180"),
                       comparison="lte", window_days=7, aggregation="avg",
@@ -241,9 +241,9 @@ def test_history_derived_weekly(monkeypatch):
 
 
 def test_metrics_503_when_db_unconfigured(monkeypatch):
-    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.delenv("LAKEBASE_DATABASE_URL", raising=False)
     monkeypatch.delenv("PGHOST", raising=False)
-    monkeypatch.setenv("ZUG_API_KEY", "test-key")
+    monkeypatch.setenv("ZUG_DEVS_AGENT_API_KEY", "test-key")
     r = client.get("/api/wealth/metrics", headers={"X-API-Key": "test-key"})
     assert r.status_code == 503
 
@@ -269,7 +269,7 @@ def _definition_payload(**over):
 
 
 def test_definition_valid_from_must_follow_current(monkeypatch):
-    monkeypatch.setenv("ZUG_API_KEY", "test-key")
+    monkeypatch.setenv("ZUG_DEVS_AGENT_API_KEY", "test-key")
     session = MagicMock()
     session.scalar.return_value = MagicMock(
         version=1, valid_from=date(2027, 1, 3))
@@ -285,7 +285,7 @@ def test_definition_valid_from_must_follow_current(monkeypatch):
 
 def test_definition_concurrent_conflict_is_409(monkeypatch):
     from sqlalchemy.exc import IntegrityError
-    monkeypatch.setenv("ZUG_API_KEY", "test-key")
+    monkeypatch.setenv("ZUG_DEVS_AGENT_API_KEY", "test-key")
     session = MagicMock()
     session.scalar.return_value = MagicMock(
         version=1, valid_from=date(2026, 12, 13))

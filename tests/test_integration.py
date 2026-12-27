@@ -1,10 +1,10 @@
 """Integration tests against a real (ephemeral) Postgres.
 
-Skipped unless TEST_DATABASE_URL points at a throwaway database —
+Skipped unless TEST_POSTGRES_URL points at a throwaway database —
 these tests run migrations and write rows, so never point them at a
 database with data you care about. Locally:
 
-    TEST_DATABASE_URL=postgresql://postgres@localhost:5432/zug_test \
+    TEST_POSTGRES_URL=postgresql://postgres@localhost:5432/zug_test \
         pytest -m integration
 
 CI provides a postgres service container (see ci.yml). All data here
@@ -25,13 +25,13 @@ from alembic import command
 pytestmark = [
     pytest.mark.integration,
     pytest.mark.skipif(
-        not os.environ.get("TEST_DATABASE_URL"),
-        reason="TEST_DATABASE_URL not set (ephemeral Postgres required)"),
+        not os.environ.get("TEST_POSTGRES_URL"),
+        reason="TEST_POSTGRES_URL not set (ephemeral Postgres required)"),
 ]
 
 
 def _url() -> str:
-    url = os.environ["TEST_DATABASE_URL"]
+    url = os.environ["TEST_POSTGRES_URL"]
     if url.startswith("postgresql://"):
         url = "postgresql+psycopg://" + url[len("postgresql://"):]
     if "sslmode=" not in url:
@@ -42,7 +42,7 @@ def _url() -> str:
 @pytest.fixture(scope="module")
 def migrated(monkeypatch_module=None):
     """Upgrade an empty database to head once for the module."""
-    os.environ["DATABASE_URL"] = _url()
+    os.environ["LAKEBASE_DATABASE_URL"] = _url()
     cfg = Config("alembic.ini")
     command.downgrade(cfg, "base")
     command.upgrade(cfg, "head")

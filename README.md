@@ -91,7 +91,7 @@ the deploy workflow skips with a notice so CI stays green.
   itself: every read and write accepts **either** the Easy Auth
   principal header (`X-MS-CLIENT-PRINCIPAL`, injected by ACA for an
   Entra-authenticated browser — the SPA path) **or** a valid
-  `X-API-Key` matching `ZUG_API_KEY` (the machine path, read +
+  `X-API-Key` matching `ZUG_DEVS_AGENT_API_KEY` (the agent client path — Muse, distinct from Entra human auth; read +
   write). Neither → 401.
 - Principal-header trust is gated behind
   `ZUG_TRUST_EASY_AUTH_HEADERS=true`, set only in the ACA
@@ -102,12 +102,12 @@ the deploy workflow skips with a notice so CI stays green.
 - Gym/food `POST`s keep the API-key-only gate; their reads sit
   behind Easy Auth. Extending the dual-auth pattern to them is a
   small follow-up if Muse needs machine access there.
-- Writes **fail closed**: no trusted principal and `ZUG_API_KEY`
+- Writes **fail closed**: no trusted principal and `ZUG_DEVS_AGENT_API_KEY`
   unset → 503, never silently open.
 - Authenticated requests resolve to a `public.app_user` row (Entra
   oid upsert; created on first login, never seeded). API-key
   requests act as the owner named by `ZUG_OWNER_ENTRA_OID` (set it
-  in ACA alongside `ZUG_API_KEY`); unset → 503, never a guessed
+  in ACA alongside `ZUG_DEVS_AGENT_API_KEY`); unset → 503, never a guessed
   attribution. Raw events/readings are per-user; metric definitions
   are global for now.
 - Interactive docs (`/docs`, `/redoc`, `/openapi.json`) are disabled
@@ -118,7 +118,7 @@ the deploy workflow skips with a notice so CI stays green.
 
 - Generate 32+ random bytes: `openssl rand -hex 32`.
 - Store it in exactly two places: the ACA secret (via Terraform's
-  sensitive `zug_api_key` variable, fed from a GitHub secret) and
+  sensitive `zug_devs_agent_api_key` variable, fed from a GitHub secret) and
   Muse's secure vault. Never commit it, never paste it in chat.
 - Rotation: generate a new key, update the GitHub secret + Muse
   vault, run the Terraform plan/approve/apply to roll the ACA
@@ -153,7 +153,7 @@ Backend (from repo root):
 ```bash
 python -m venv .venv && source .venv/bin/activate
 pip install -r app/requirements.txt
-ZUG_API_KEY=dev-key uvicorn app.main:app --reload --port 8000
+ZUG_DEVS_AGENT_API_KEY=dev-key uvicorn app.main:app --reload --port 8000
 ```
 
 Front end (separate terminal; Vite proxies `/api` to port 8000):
@@ -174,10 +174,10 @@ ruff check app tests scripts
 
 Integration tests run against a real ephemeral Postgres (migrations,
 upsert idempotency, status derivation, FK/unique behavior) and are
-skipped unless `TEST_DATABASE_URL` points at a throwaway database:
+skipped unless `TEST_POSTGRES_URL` points at a throwaway database:
 
 ```bash
-TEST_DATABASE_URL=postgresql://postgres@localhost:5432/zug_test \
+TEST_POSTGRES_URL=postgresql://postgres@localhost:5432/zug_test \
     pytest -m integration
 ```
 

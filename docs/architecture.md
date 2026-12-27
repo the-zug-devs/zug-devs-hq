@@ -18,10 +18,11 @@ flowchart LR
 
     subgraph AZ["Azure subscription (pay-as-you-go, centralus)"]
         subgraph RG["rg-zug-devs"]
-            ACA["Azure Container Apps<br/>zug-devs-hq container<br/>0.25 vCPU / 0.5 GiB, min replicas 0"]
+            ACA["Azure Container Apps<br/>zug-devs-hq (prod) + zug-devs-hq-dev (dev)<br/>0.25 vCPU / 0.5 GiB, min replicas 0"]
+            KV["Azure Key Vault<br/>per-env secrets, RBAC"]
             LOG["Log Analytics"]
             DBW["Azure Databricks workspace<br/>(Premium)"]
-            LB[("Paid Lakebase<br/>Postgres, scale-to-zero<br/>gym / food / wealth schemas")]
+            LB[("Paid Lakebase<br/>production branch (real data)<br/>dev branch (sample data only)")]
             STATE[("ADLS Gen2 storage<br/>tfstate + data containers<br/>outside Terraform")]
         end
     end
@@ -31,7 +32,8 @@ flowchart LR
     GHA -->|alembic upgrade head| LB
     INFRA --> GHA
     GHA -->|terraform apply, approved plan| RG
-    ACA -->|DATABASE_URL secret, Postgres wire| LB
+    ACA -->|LAKEBASE_DATABASE_URL via Key Vault reference| LB
+    ACA -->|managed identity, Secrets User| KV
     ACA --> LOG
     DBW --- LB
 ```
@@ -44,9 +46,26 @@ flowchart LR
 | Database | Paid Lakebase in Azure Databricks (Premium) | Postgres, scale-to-zero, branching; paid tiers exclude training on customer data |
 | Infrastructure | Terraform in zug-devs-infra | Plan → show → approve → apply; state in ADLS Gen2, outside Terraform |
 | Images | GHCR | Free for public packages; no ACR cost |
-| Secrets | Container Apps secrets, fed by Terraform sensitive variables | `DATABASE_URL`, `ZUG_API_KEY`; writes fail closed until set |
+| Secrets | Azure Key Vault (Standard, RBAC), referenced by the Container App via managed identity | `LAKEBASE_DATABASE_URL`, `ZUG_DEVS_AGENT_API_KEY`, Entra client secret; versionless references auto-rotate; writes fail closed until set |
 | Human auth | ACA Easy Auth (Entra ID), decided 2026-12-25 | Browser surface Entra-gated, only the owner's account assigned; `/api/wealth/*` + `/api/health` exempted at the edge |
-| Machine auth | API key (`X-API-Key`) | Muse reads + writes wealth metrics; app accepts principal header OR key on wealth routes |
+| Agent auth | API key (`X-API-Key` header, `ZUG_DEVS_AGENT_API_KEY` env) | The agent client credential (Muse) — distinct from Entra human auth; reads + writes wealth metrics; app accepts principal header OR key on wealth routes |
+
+## Environments: prod + dev
+
+Two Container Apps in one ACA environment, same image, identical env
+var names (`LAKEBASE_DATABASE_URL`, `ZUG_DEVS_AGENT_API_KEY`), told
+apart by `ZUG_DEVS_ENVIRONMENT=prod|dev` — the UI badges dev. Dev is
+the show-off/portfolio environment and contains **generic sample
+data only**: its Lakebase branch is created from an *empty* prod
+branch before prod is privately seeded (a branch is copy-on-write
+from its parent at creation), then seeded via
+`scripts/seed_sample_data.py`, which refuses to run unless
+`/api/health` reports `environment=dev`. Per-env secrets
+(`dev-lakebase-database-url`, `dev-zug-devs-agent-api-key`) and a
+distinct dev agent key keep dev access from implying prod access.
+One Key Vault serves both; RBAC is vault-scoped (no per-secret
+RBAC), so isolation is by distinct secrets/identities, not vault
+boundary — documented in zug-devs-infra `terraform/dev.tf`.
 
 ## Cost at personal scale
 
@@ -55,7 +74,9 @@ flowchart LR
 | Container Apps | ~$0 — inside the free grant (180k vCPU-s, 360k GiB-s, 2M requests/month), zero replicas when idle |
 | Paid Lakebase | Pennies to a few dollars/month — compute scales to zero, data is megabytes |
 | Azure Databricks workspace | $0 idle; only running compute bills |
-| Log Analytics | Near zero at personal log volume, 30-day retention |
+| Log Analytics | Near zero at personal log volume, 31-day retention, daily ingestion cap |
+| Key Vault | ~$0 — $0.03/10k operations, no base fee |
+| Dev environment | ~$0 idle — second scale-to-zero app + dev Lakebase branch at 0.5 CU/60s suspend |
 | State storage | Pennies/year |
 | **Total** | **Likely under $5/month** |
 
@@ -104,7 +125,7 @@ code-first apps at a sane price:
 
 1. Redeploy the same image/source as a Databricks App in the existing
    Azure Databricks workspace.
-2. Point `DATABASE_URL` at the same Lakebase — no data migration.
+2. Point `LAKEBASE_DATABASE_URL` at the same Lakebase — no data migration.
 3. Retire the Container App in Terraform (one plan/approve/apply).
 4. Drop the ACA deploy job; the bundle path already exists.
 
@@ -134,7 +155,7 @@ current design blocks it.
   `production` environment reviewers.
 - Paste workflow files into both repos (the Muse GitHub App has no
   workflows permission).
-- Create the Lakebase project in the workspace; set `DATABASE_URL`
-  and `ZUG_API_KEY` secrets.
+- Create the Lakebase project in the workspace; set `LAKEBASE_DATABASE_URL`
+  and `ZUG_DEVS_AGENT_API_KEY` secrets.
 - Branch protection requiring CI checks; enable auto-merge for
   grouped minor/patch Dependabot PRs.

@@ -59,7 +59,7 @@ privately at deploy time through the API from outside this repo;
 an empty database returns an empty metrics list and the UI shows
 its empty state.
 Migrations run as a **deploy step** (`alembic upgrade head` in
-deploy.yml, guard-skipped without the DATABASE_URL secret), never at
+deploy.yml, guard-skipped without the LAKEBASE_DATABASE_URL secret), never at
 app startup.
 
 Migrations were **squashed pre-first-deploy (2026-12-26)**: no

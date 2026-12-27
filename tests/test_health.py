@@ -16,6 +16,12 @@ def test_health():
     assert body["app"] == "zug-devs-hq"
     assert body["version"]
     assert body["modules"] == ["gym", "food", "wealth"]
+    assert body["environment"] in {"prod", "dev", "local"}
+
+
+def test_health_environment_from_env(monkeypatch):
+    monkeypatch.setenv("ZUG_DEVS_ENVIRONMENT", "dev")
+    assert client.get("/api/health").json()["environment"] == "dev"
 
 
 def test_gym_today_stub():
@@ -46,13 +52,13 @@ COUNT = {
 
 
 def test_writes_fail_closed_without_configured_key(monkeypatch):
-    monkeypatch.delenv("ZUG_API_KEY", raising=False)
+    monkeypatch.delenv("ZUG_DEVS_AGENT_API_KEY", raising=False)
     assert client.post("/api/gym/sessions", json=SESSION).status_code == 503
     assert client.post("/api/food/counts", json=COUNT).status_code == 503
 
 
 def test_writes_require_correct_key(monkeypatch):
-    monkeypatch.setenv("ZUG_API_KEY", "test-key")
+    monkeypatch.setenv("ZUG_DEVS_AGENT_API_KEY", "test-key")
     assert client.post("/api/gym/sessions", json=SESSION).status_code == 401
     assert (
         client.post(
@@ -70,7 +76,7 @@ def test_writes_require_correct_key(monkeypatch):
 
 
 def test_write_validation(monkeypatch):
-    monkeypatch.setenv("ZUG_API_KEY", "test-key")
+    monkeypatch.setenv("ZUG_DEVS_AGENT_API_KEY", "test-key")
     bad = client.post(
         "/api/gym/sessions",
         json={"workout": "arms"},
@@ -88,7 +94,7 @@ def test_unknown_api_path_is_404():
 
 
 def test_food_count_accepted_with_key(monkeypatch):
-    monkeypatch.setenv("ZUG_API_KEY", "test-key")
+    monkeypatch.setenv("ZUG_DEVS_AGENT_API_KEY", "test-key")
     ok = client.post(
         "/api/food/counts", json=COUNT, headers={"X-API-Key": "test-key"}
     )
@@ -115,7 +121,7 @@ def test_food_count_accepted_with_key(monkeypatch):
     ],
 )
 def test_write_validation_parity(monkeypatch, path, payload):
-    monkeypatch.setenv("ZUG_API_KEY", "test-key")
+    monkeypatch.setenv("ZUG_DEVS_AGENT_API_KEY", "test-key")
     response = client.post(
         path, json=payload, headers={"X-API-Key": "test-key"}
     )

@@ -118,7 +118,7 @@ def test_api_key_without_owner_env_fails_503(monkeypatch):
 
 
 def test_metrics_query_filters_by_user(monkeypatch):
-    monkeypatch.setenv("ZUG_API_KEY", "test-key")
+    monkeypatch.setenv("ZUG_DEVS_AGENT_API_KEY", "test-key")
     owner = AppUser(id=42, entra_oid="test-owner-oid")
     session = FakeSession(existing=owner)
     app.dependency_overrides[get_session] = lambda: session
@@ -135,7 +135,7 @@ def test_metrics_query_filters_by_user(monkeypatch):
 
 
 def test_event_upsert_carries_user_id(monkeypatch):
-    monkeypatch.setenv("ZUG_API_KEY", "test-key")
+    monkeypatch.setenv("ZUG_DEVS_AGENT_API_KEY", "test-key")
     owner = AppUser(id=42, entra_oid="test-owner-oid")
     session = FakeSession(existing=owner)
     # _require_known also uses scalar; owner row is truthy, fine.

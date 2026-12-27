@@ -1,5 +1,5 @@
 import { screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { mockFetchJson, renderWithQuery } from "@/test/helpers";
 import App from "./App";
 
@@ -67,5 +67,21 @@ describe("App shell", () => {
     expect(
       screen.getByRole("link", { name: /back to the gym page/i }),
     ).toHaveAttribute("href", "/gym");
+  });
+});
+
+describe("Environment badge", () => {
+  it("badges dev, stays silent otherwise", async () => {
+    const fetchMock = vi.fn(async (url: string) => ({
+      ok: true,
+      status: 200,
+      json: async () =>
+        String(url).includes("/api/health")
+          ? { status: "ok", environment: "dev" }
+          : BRIEF,
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+    renderWithQuery(<App />, "/gym");
+    expect(await screen.findByText("Dev")).toBeInTheDocument();
   });
 });

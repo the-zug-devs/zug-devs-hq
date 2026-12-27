@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { ChartColumn, Dumbbell, Refrigerator } from "lucide-react";
 import {
   Link,
@@ -79,6 +80,31 @@ function ToolNav() {
   );
 }
 
+function EnvironmentBadge() {
+  // Dev is a show-off environment with sample data; badge it so it
+  // is never mistaken for prod. Anything but an explicit "dev"
+  // from /api/health renders nothing.
+  const [environment, setEnvironment] = useState<string | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/health")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((body) => {
+        if (!cancelled) setEnvironment(body?.environment ?? null);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  if (environment !== "dev") return null;
+  return (
+    <span className="rounded-full border border-accent-brass/70 px-2 py-0.5 text-[10px] font-bold tracking-[0.14em] text-accent-brass uppercase">
+      Dev
+    </span>
+  );
+}
+
 export default function App() {
   return (
     <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
@@ -87,9 +113,12 @@ export default function App() {
           <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
             <Crest className="h-14 w-auto shrink-0 sm:h-[72px]" />
             <div className="min-w-0">
-              <h1 className="font-display text-[22px] font-bold whitespace-nowrap tracking-tight sm:text-3xl">
-                Zug Devs HQ
-              </h1>
+              <div className="flex items-center gap-2">
+                <h1 className="font-display text-[22px] font-bold whitespace-nowrap tracking-tight sm:text-3xl">
+                  Zug Devs HQ
+                </h1>
+                <EnvironmentBadge />
+              </div>
               <p className="hidden text-xs font-medium tracking-[0.14em] text-muted-foreground uppercase sm:block">
                 Five kinds of wealth
               </p>

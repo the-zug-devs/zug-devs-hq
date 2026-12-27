@@ -1,4 +1,4 @@
-"""Authentication: Entra Easy Auth for humans, API key for machines.
+"""Authentication: Entra Easy Auth for humans, API key for the agent.
 
 Decided 2026-12-25. Azure Container Apps Easy Auth (Entra ID) gates
 the browser surface; /api/wealth/* is exempted at the edge so Muse
@@ -7,8 +7,11 @@ authorizes wealth routes itself, accepting EITHER:
 
 (a) the Easy Auth principal header (X-MS-CLIENT-PRINCIPAL) injected
     by ACA for an Entra-authenticated browser session, or
-(b) a valid X-API-Key header matching ZUG_API_KEY (machine path,
-    read + write).
+(b) a valid X-API-Key header matching ZUG_DEVS_AGENT_API_KEY — the agent
+    client credential (Muse, the owner's AI agent: wealth
+    events/readings writes, definitions seeding), read + write.
+    Distinct from Entra human auth; the header name X-API-Key is the
+    transport convention and stays generic.
 
 Trust assumption, stated explicitly: the principal header is only
 trustworthy because ACA's auth sidecar strips/overwrites it at the
@@ -22,9 +25,9 @@ Identity: authenticated requests resolve to a public.app_user row
 (resolve_user below). API-key requests act as the owner named by
 ZUG_OWNER_ENTRA_OID; unset, they fail 503 rather than misattribute.
 
-Writes fail closed: with no trusted principal and ZUG_API_KEY unset,
+Writes fail closed: with no trusted principal and ZUG_DEVS_AGENT_API_KEY unset,
 writes are refused 503 rather than silently open. The key lives only
-in the deployment environment (ACA secret) and the caller's secret
+in Azure Key Vault (referenced by the Container App) and the caller's secret
 store — never in this repo.
 """
 
@@ -40,7 +43,7 @@ from fastapi import Header, HTTPException
 
 
 def _key_valid(x_api_key: str | None) -> bool:
-    expected = os.environ.get("ZUG_API_KEY")
+    expected = os.environ.get("ZUG_DEVS_AGENT_API_KEY")
     return bool(
         expected
         and x_api_key is not None
@@ -58,10 +61,10 @@ def _principal_trusted(x_ms_client_principal: str | None) -> bool:
 def require_api_key(x_api_key: str | None = Header(default=None)) -> None:
     """Machine-write gate for modules still behind Easy Auth
     (gym/food POSTs): API key only, fail closed when unset."""
-    if not os.environ.get("ZUG_API_KEY"):
+    if not os.environ.get("ZUG_DEVS_AGENT_API_KEY"):
         raise HTTPException(
             status_code=503,
-            detail="Writes disabled: ZUG_API_KEY is not configured.",
+            detail="Writes disabled: ZUG_DEVS_AGENT_API_KEY is not configured.",
         )
     if not _key_valid(x_api_key):
         raise HTTPException(status_code=401, detail="Invalid or missing API key.")
@@ -85,10 +88,10 @@ def require_wealth_write(
     a trusted principal nor a configured API key exists."""
     if _principal_trusted(x_ms_client_principal) or _key_valid(x_api_key):
         return
-    if not os.environ.get("ZUG_API_KEY"):
+    if not os.environ.get("ZUG_DEVS_AGENT_API_KEY"):
         raise HTTPException(
             status_code=503,
-            detail="Writes disabled: ZUG_API_KEY is not configured.",
+            detail="Writes disabled: ZUG_DEVS_AGENT_API_KEY is not configured.",
         )
     raise HTTPException(status_code=401, detail="Invalid or missing API key.")
 
@@ -97,7 +100,7 @@ def require_wealth_write(
 # Authenticated requests resolve to an app_user row: Entra principal
 # claims upsert by oid; the API-key (machine) path acts as the owner,
 # identified by ZUG_OWNER_ENTRA_OID. If that env var is unset the
-# machine path fails 503 rather than silently misattributing data.
+# agent path fails 503 rather than silently misattributing data.
 
 _OID_CLAIMS = (
     "oid",
@@ -164,10 +167,10 @@ def wealth_auth(write: bool):
             return parse_principal(x_ms_client_principal)
         if _key_valid(x_api_key):
             return AuthContext(kind="api_key")
-        if write and not os.environ.get("ZUG_API_KEY"):
+        if write and not os.environ.get("ZUG_DEVS_AGENT_API_KEY"):
             raise HTTPException(
                 status_code=503,
-                detail="Writes disabled: ZUG_API_KEY is not configured.")
+                detail="Writes disabled: ZUG_DEVS_AGENT_API_KEY is not configured.")
         raise HTTPException(status_code=401,
                             detail="Authentication required.")
     return dep

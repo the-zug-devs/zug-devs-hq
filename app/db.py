@@ -1,10 +1,10 @@
 """Lakebase/Postgres connection helper (SQLAlchemy).
 
 All configuration comes from environment variables — never committed:
-a single DATABASE_URL, or standard libpq names PGHOST, PGPORT,
+a single LAKEBASE_DATABASE_URL, or standard libpq names PGHOST, PGPORT,
 PGDATABASE, PGUSER, PGPASSWORD (PGSSLMODE optional).
 
-TLS is always required (sslmode=require unless DATABASE_URL/PGSSLMODE
+TLS is always required (sslmode=require unless LAKEBASE_DATABASE_URL/PGSSLMODE
 says otherwise). Schema is managed by Alembic migrations in alembic/;
 the wealth module reads/writes through SQLAlchemy sessions from
 get_session().
@@ -20,8 +20,8 @@ _Session = None
 
 
 def sqlalchemy_url() -> str:
-    """SQLAlchemy URL from DATABASE_URL or PG* env; RuntimeError if unset."""
-    url = os.environ.get("DATABASE_URL")
+    """SQLAlchemy URL from LAKEBASE_DATABASE_URL or PG* env; RuntimeError if unset."""
+    url = os.environ.get("LAKEBASE_DATABASE_URL")
     if url:
         if url.startswith("postgresql://"):
             url = "postgresql+psycopg://" + url[len("postgresql://"):]
@@ -41,7 +41,7 @@ def sqlalchemy_url() -> str:
             query={"sslmode": os.environ.get("PGSSLMODE", "require")},
         ).render_as_string(hide_password=False)
     raise RuntimeError(
-        "Database not configured: set DATABASE_URL or "
+        "Database not configured: set LAKEBASE_DATABASE_URL or "
         "PGHOST/PGUSER/PGPASSWORD/PGDATABASE environment variables."
     )
 

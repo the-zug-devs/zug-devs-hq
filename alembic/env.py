@@ -1,4 +1,4 @@
-"""Alembic environment. URL from DATABASE_URL / PG* env (app.db)."""
+"""Alembic environment. URL from LAKEBASE_DATABASE_URL / PG* env (app.db)."""
 
 from logging.config import fileConfig
 
