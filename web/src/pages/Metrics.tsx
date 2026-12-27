@@ -22,6 +22,7 @@ import {
 import { cn } from "@/lib/utils";
 import type { MetricStatus } from "./metrics/sampleData";
 import { sparklineDomain } from "./metrics/sparkline";
+import { judgeStatus } from "./metrics/status";
 import { useMetrics } from "./metrics/useMetrics";
 
 const PILLARS = [
@@ -64,15 +65,10 @@ function fmt(m: MetricStatus, v: number | null): string {
 function statusAt(m: MetricStatus, week: string): boolean | null {
   // in_paper excludes from the printed paper only; the app is the
   // complete view, so cadence rows count here like any metric.
-  if (m.kind !== "metric" || m.target_value == null || !m.comparison)
-    return null;
   const p = m.history.find((h) => h.week_start === week);
   if (!p) return null;
-  return m.comparison === "gte"
-    ? p.value >= m.target_value
-    : m.comparison === "lte"
-      ? p.value <= m.target_value
-      : p.value === m.target_value;
+  const status = judgeStatus(m.kind, m.target_value, m.comparison, p.value);
+  return status === null ? null : status === "on_track";
 }
 
 function Sparkline({ m }: { m: MetricStatus }) {

@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 
 from app.auth import AuthContext, resolve_user, wealth_auth
 from app.db import get_session as _get_session
-from app.modules.wealth.derive import derive_value, due_date
+from app.modules.wealth.derive import derive_status, derive_value, due_date
 from app.modules.wealth.models import (
     MetricDefinition,
     MetricEvent,
@@ -60,16 +60,6 @@ class Aggregation(StrEnum):
     ratio = "ratio"    # latest reading, stored precomputed by source
 
 
-def derive_status(kind, target, comparison, value):
-    """Binary status; None for goals, unset targets, or missing values."""
-    if kind == Kind.goal or target is None or value is None or comparison is None:
-        return None
-    ok = {
-        Comparison.gte: value >= target,
-        Comparison.lte: value <= target,
-        Comparison.eq: value == target,
-    }[Comparison(comparison)]
-    return "on_track" if ok else "behind"
 
 
 class MetricStatus(BaseModel):

@@ -8,14 +8,13 @@ from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
 from app.main import app
-from app.modules.wealth.derive import derive_value, due_date
+from app.modules.wealth.derive import derive_status, derive_value, due_date
 from app.modules.wealth.routes import (
     Comparison,
     DefinitionIn,
     EventIn,
     Kind,
     ReadingIn,
-    derive_status,
     get_session,
 )
 

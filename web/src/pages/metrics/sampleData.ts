@@ -15,6 +15,7 @@
 // (+1 vs prior week).
 
 import type { components } from "@/lib/api-types";
+import { judgeStatus } from "./status";
 
 type ApiMetricStatus = components["schemas"]["MetricStatus"];
 
@@ -42,15 +43,10 @@ function hist(values: number[]) {
 }
 function derive(m: Omit<MetricStatus, "status" | "latest_week" | "latest_value">): MetricStatus {
   const last = m.history[m.history.length - 1];
-  let status: MetricStatus["status"] = null;
-  if (m.kind === "metric" && m.target_value != null && m.comparison && last) {
-    const ok = m.comparison === "gte" ? last.value >= m.target_value
-      : m.comparison === "lte" ? last.value <= m.target_value
-      : last.value === m.target_value;
-    status = ok ? "on_track" : "behind";
-  }
   return { ...m, latest_week: last?.week_start ?? null,
-           latest_value: last?.value ?? null, status };
+           latest_value: last?.value ?? null,
+           status: judgeStatus(m.kind, m.target_value, m.comparison,
+                               last?.value) };
 }
 type Seed = [string,string,MetricStatus["wealth"],MetricStatus["kind"],string,
   number|null,MetricStatus["comparison"],number,string,number[]];

@@ -172,6 +172,17 @@ pytest
 ruff check app tests scripts
 ```
 
+Integration tests run against a real ephemeral Postgres (migrations,
+upsert idempotency, status derivation, FK/unique behavior) and are
+skipped unless `TEST_DATABASE_URL` points at a throwaway database:
+
+```bash
+TEST_DATABASE_URL=postgresql://postgres@localhost:5432/zug_test \
+    pytest -m integration
+```
+
+CI runs them against a postgres service container.
+
 ## Roadmap
 
 1. **Gym** (first): today's brief — next workout in the Leg → Chest → Back

@@ -86,3 +86,22 @@ def due_date(window_days, events):
     if not ev or window_days is None:
         return None
     return (ev[-1] + timedelta(days=window_days)).date()
+
+
+def derive_status(kind, target, comparison, value):
+    """Binary status; None for goals, unset targets, or missing values.
+
+    The single backend authority for status judgment. The frontend
+    mirror (web/src/pages/metrics/status.ts) exists only so sample
+    data and per-week history can be judged client-side; keep the
+    two rules identical.
+    """
+    if str(kind) == "goal" or target is None or value is None \
+            or comparison is None:
+        return None
+    ok = {
+        "gte": value >= target,
+        "lte": value <= target,
+        "eq": value == target,
+    }[str(comparison)]
+    return "on_track" if ok else "behind"
