@@ -1,0 +1,97 @@
+name: Deploy to Azure Container Apps
+
+# Target architecture (2026-12-25): ACA hosts the app (scale-to-zero,
+# ~$0), paid Lakebase in Azure Databricks holds the data. See
+# docs/architecture.md. The Databricks bundle files in this repo are a
+# Free Edition experiment only and are not the production deploy path.
+#
+# Deploy only after CI passes on main (or on manual dispatch).
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write # push image to GHCR
+  id-token: write # Azure OIDC federation, no stored Azure secret
+
+concurrency:
+  group: deploy-aca
+  cancel-in-progress: false
+
+# Required configuration (until set, the guard skips with a notice):
+#   Variables: ZUG_DEVS_AZURE_GITHUB_OIDC_CLIENT_ID, ZUG_DEVS_ENTRA_TENANT_ID, ZUG_DEVS_AZURE_SUBSCRIPTION_ID
+#              (Entra app registration with a federated credential for
+#              this repo; identifiers, not secrets)
+#   Secrets:   LAKEBASE_DATABASE_URL (Lakebase connection string, for Alembic)
+# The GHCR package must be public, or the Container App needs registry
+# credentials added in Terraform.
+env:
+  IMAGE: ghcr.io/the-zug-devs/zug-devs-hq
+  RESOURCE_GROUP: rg-zug-devs
+  CONTAINER_APP: zug-devs-hq-prd
+
+jobs:
+  deploy:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Guard — skip until Azure OIDC variables are configured
+        id: guard
+        env:
+          ZUG_DEVS_AZURE_GITHUB_OIDC_CLIENT_ID: ${{ vars.ZUG_DEVS_AZURE_GITHUB_OIDC_CLIENT_ID }}
+        run: |
+          if [ -z "$ZUG_DEVS_AZURE_GITHUB_OIDC_CLIENT_ID" ]; then
+            echo "::notice::ZUG_DEVS_AZURE_GITHUB_OIDC_CLIENT_ID variable not set yet — skipping ACA deploy. See docs/architecture.md open items."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.guard.outputs.ready == 'true'
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Build and push image to GHCR
+        if: steps.guard.outputs.ready == 'true'
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GHCR_TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker build -t "$IMAGE:${{ github.sha }}" -t "$IMAGE:latest" .
+          docker push "$IMAGE:${{ github.sha }}"
+          docker push "$IMAGE:latest"
+
+      - name: Run database migrations (Alembic, deploy step)
+        if: steps.guard.outputs.ready == 'true'
+        env:
+          LAKEBASE_DATABASE_URL: ${{ secrets.LAKEBASE_DATABASE_URL }}
+        run: |
+          if [ -z "$LAKEBASE_DATABASE_URL" ]; then
+            echo "::notice::LAKEBASE_DATABASE_URL secret not set — skipping migrations."
+          else
+            pip install -r app/requirements.txt
+            alembic upgrade head
+          fi
+
+      - name: Azure login (OIDC)
+        if: steps.guard.outputs.ready == 'true'
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.ZUG_DEVS_AZURE_GITHUB_OIDC_CLIENT_ID }}
+          tenant-id: ${{ vars.ZUG_DEVS_ENTRA_TENANT_ID }}
+          subscription-id: ${{ vars.ZUG_DEVS_AZURE_SUBSCRIPTION_ID }}
+
+      - name: Roll new revision on Container Apps
+        if: steps.guard.outputs.ready == 'true'
+        run: |
+          az containerapp update \
+            --name "$CONTAINER_APP" \
+            --resource-group "$RESOURCE_GROUP" \
+            --image "$IMAGE:${{ github.sha }}"

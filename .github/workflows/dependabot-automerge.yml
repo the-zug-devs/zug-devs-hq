@@ -1,0 +1,39 @@
+# Auto-merge grouped minor/patch Dependabot PRs once required checks pass.
+#
+# Paste to: the-zug-devs/zug-devs-hq .github/workflows/dependabot-automerge.yml
+#
+# Martin's settings prerequisites (enforcement is not real until these exist):
+#   1. Repo Settings -> General -> Pull Requests -> "Allow auto-merge" ON.
+#   2. Branch protection on main requiring the CI checks
+#      ("Backend tests (pytest + coverage gate)" and
+#       "Frontend tests (typecheck + vitest + build)").
+#      Without required checks, `gh pr merge --auto` merges immediately
+#      instead of waiting for CI.
+# Major-version Dependabot PRs are never auto-merged; they stay manual.
+name: Dependabot auto-merge
+
+on: pull_request
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  automerge:
+    runs-on: ubuntu-latest
+    if: github.actor == 'dependabot[bot]'
+    steps:
+      - name: Fetch Dependabot metadata
+        id: metadata
+        uses: dependabot/fetch-metadata@v2
+        with:
+          github-token: "${{ secrets.GITHUB_TOKEN }}"
+
+      - name: Enable auto-merge for minor and patch updates
+        if: >-
+          steps.metadata.outputs.update-type == 'version-update:semver-minor' ||
+          steps.metadata.outputs.update-type == 'version-update:semver-patch'
+        run: gh pr merge --auto --squash "$PR_URL"
+        env:
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
