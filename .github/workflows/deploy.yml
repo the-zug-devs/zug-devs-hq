@@ -82,7 +82,7 @@ jobs:
 
       - name: Azure login (OIDC)
         if: steps.guard.outputs.ready == 'true'
-        uses: azure/login@v2
+        uses: azure/login@v3
         with:
           client-id: ${{ vars.ZUG_DEVS_AZURE_GITHUB_OIDC_CLIENT_ID }}
           tenant-id: ${{ vars.ZUG_DEVS_ENTRA_TENANT_ID }}
