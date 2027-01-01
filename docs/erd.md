@@ -43,6 +43,17 @@ erDiagram
         string source
         datetime recorded_at
     }
+    wealth_metric_exemption {
+        biginteger id PK
+        biginteger user_id
+        string metric_key
+        date start_date
+        date end_date
+        string type
+        text reason
+        string source
+        datetime created_at
+    }
     wealth_metric_reading {
         biginteger id PK
         biginteger user_id

@@ -8,11 +8,18 @@ from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
 from app.main import app
-from app.modules.wealth.derive import derive_status, derive_value, due_date
+from app.modules.wealth.derive import (
+    derive_expected_target,
+    derive_status,
+    derive_value,
+    due_date,
+    exempt_days,
+)
 from app.modules.wealth.routes import (
     Comparison,
     DefinitionIn,
     EventIn,
+    ExemptionIn,
     Kind,
     ReadingIn,
     get_session,
@@ -199,7 +206,7 @@ def test_list_metrics_derives_cadence_and_in_paper(monkeypatch):
         metric_key="dentist_cleaning",
         occurred_at=datetime.now(UTC) - timedelta(days=171))
     session = MagicMock()
-    session.scalars.side_effect = _scalars([dentist, eye], [event], [])
+    session.scalars.side_effect = _scalars([dentist, eye], [event], [], [])
     _override(session)
     r = client.get("/api/wealth/metrics", headers={"X-API-Key": "test-key"})
     assert r.status_code == 200
@@ -228,16 +235,19 @@ def test_history_derived_weekly(monkeypatch):
                         value=Decimal("192.0")),
     ]
     session = MagicMock()
-    session.scalars.side_effect = _scalars([definition], [], readings)
+    session.scalars.side_effect = _scalars([definition], [], readings, [])
     _override(session)
     r = client.get("/api/wealth/metrics/body_weight/history",
                    headers={"X-API-Key": "test-key"})
     assert r.status_code == 200
     points = r.json()
-    assert points[0] == {"week_start": "2026-12-06", "value": 240.0,
-                         "source": "derived"}
-    assert {"week_start": "2026-12-13", "value": 192.0,
-            "source": "derived"} in points
+    assert points[0]["week_start"] == "2026-12-06"
+    assert points[0]["value"] == 240.0
+    assert points[0]["source"] == "derived"
+    # Goals never get a status, exempt or not.
+    assert points[0]["status"] is None
+    assert any(pt["week_start"] == "2026-12-13" and pt["value"] == 192.0
+               for pt in points)
 
 
 def test_metrics_503_when_db_unconfigured(monkeypatch):
@@ -296,3 +306,76 @@ def test_definition_concurrent_conflict_is_409(monkeypatch):
                     json=_definition_payload())
     assert r.status_code == 409
     session.rollback.assert_called_once()
+
+
+def test_exempt_days_unions_overlaps():
+    periods = [(date(2027, 3, 1), date(2027, 3, 7)),
+               (date(2027, 3, 5), date(2027, 3, 9))]
+    assert exempt_days(periods, date(2027, 3, 1), date(2027, 3, 7)) == 7
+    assert exempt_days(periods, date(2027, 3, 8), date(2027, 3, 14)) == 2
+    assert exempt_days([], date(2027, 3, 1), date(2027, 3, 7)) == 0
+
+
+def test_expected_target_scales_gte_only():
+    # Fully exempt week: expected zero.
+    assert derive_expected_target(2, "gte", 7, 7) == 0.0
+    # Half the window exempt: target halves.
+    assert derive_expected_target(4, "gte", 28, 14) == 2.0
+    # No exemption: nominal target.
+    assert derive_expected_target(2, "gte", 7, 0) == 2.0
+    # Ceilings and exact targets never scale.
+    assert derive_expected_target(2, "lte", 7, 7) is None
+    assert derive_expected_target(2, "eq", 7, 7) is None
+    assert derive_expected_target(None, "gte", 7, 7) is None
+    assert derive_expected_target(2, "gte", None, 7) is None
+
+
+def test_status_expected_zero_is_unscored_not_behind():
+    # Raw 0, expected 0: the opportunity did not exist.
+    assert derive_status("metric", 2, "gte", 0, 0.0) is None
+    # Raw 0, expected 1 (partial exemption): a real miss.
+    assert derive_status("metric", 2, "gte", 0, 1.0) == "behind"
+    assert derive_status("metric", 2, "gte", 1, 1.0) == "on_track"
+    # No expected given: nominal target, as before.
+    assert derive_status("metric", 2, "gte", 0) == "behind"
+
+
+def test_exemption_input_validation():
+    ExemptionIn(start_date=date(2027, 3, 1), end_date=date(2027, 3, 7),
+                type="vacation")
+    ExemptionIn(metric_key="commute_habit", start_date=date(2027, 3, 1),
+                end_date=date(2027, 3, 1), type="office_closure")
+    with pytest.raises(ValidationError):
+        ExemptionIn(start_date=date(2027, 3, 7),
+                    end_date=date(2027, 3, 1), type="vacation")
+    with pytest.raises(ValidationError):
+        ExemptionIn(start_date=date(2027, 3, 1),
+                    end_date=date(2027, 3, 7), type="snow_day")
+
+
+def test_list_metrics_fully_exempt_week_unscored(monkeypatch):
+    monkeypatch.setenv("ZUG_DEVS_AGENT_API_KEY", "test-key")
+    habit = _def(metric_key="commute_habit", name="Commute habit",
+                 wealth="mental", unit="sessions",
+                 target_value=Decimal(2), window_days=7,
+                 aggregation="sum", in_paper=True,
+                 valid_from=date(2027, 1, 1))
+    reading = SimpleNamespace(metric_key="commute_habit",
+                              measured_at=datetime.now(UTC)
+                              - timedelta(days=30),
+                              value=Decimal(2))
+    today = datetime.now(UTC).date()
+    closure = SimpleNamespace(
+        metric_key="commute_habit",
+        start_date=today - timedelta(days=6), end_date=today)
+    session = MagicMock()
+    session.scalars.side_effect = _scalars(
+        [habit], [], [reading], [closure])
+    _override(session)
+    r = client.get("/api/wealth/metrics", headers={"X-API-Key": "test-key"})
+    assert r.status_code == 200
+    row = r.json()[0]
+    # Raw value is still 0; expected 0 makes it unscored, not behind.
+    assert row["latest_value"] == 0.0
+    assert row["expected_target"] == 0.0
+    assert row["status"] is None

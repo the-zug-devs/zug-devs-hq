@@ -15,4 +15,10 @@ describe("judgeStatus (mirror of backend derive_status)", () => {
     expect(judgeStatus("metric", 2, "eq", 2)).toBe("on_track");
     expect(judgeStatus("metric", 2, "eq", 3)).toBe("behind");
   });
+  it("expected zero is unscored, not behind", () => {
+    expect(judgeStatus("metric", 2, "gte", 0, 0)).toBeNull();
+    expect(judgeStatus("metric", 2, "gte", 0, 1)).toBe("behind");
+    expect(judgeStatus("metric", 2, "gte", 1, 1)).toBe("on_track");
+  });
 });
+

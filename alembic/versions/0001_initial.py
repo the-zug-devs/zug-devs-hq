@@ -17,6 +17,13 @@ per window, count aggregation) possibly with in_paper=false
 app_user (public schema, platform-level identity serving all modules)
 was folded into this same initial migration 2026-12-26 under the same
 pre-first-deploy squash rule — still no database has ever existed.
+metric_exemption (folded in 2027-01-01, same squash rule: still no
+database created) records periods where the opportunity to do a
+metric did not exist — type vacation / office_closure / holiday /
+no_scheduled_event / other; metric_key NULL covers every metric.
+Derivation shrinks the expected target for exempt days; a fully
+exempt window is unscored (status NULL), never behind. The raw
+layer is never rewritten.
 metric_event/metric_reading carry user_id FKs to it; definitions stay
 global for now. databricks_user_id is nullable-until-known (unique;
 Postgres allows multiple NULLs), no seeded value.
@@ -136,6 +143,32 @@ def upgrade() -> None:
                     ["metric_key", "measured_at"], schema="wealth")
     op.create_index("ix_metric_reading_user_id", "metric_reading",
                     ["user_id"], schema="wealth")
+    op.create_table(
+        "metric_exemption",
+        sa.Column("id", sa.BigInteger, primary_key=True),
+        sa.Column("user_id", sa.BigInteger,
+                  sa.ForeignKey("public.app_user.id"), nullable=False),
+        sa.Column("metric_key", sa.String, nullable=True),
+        sa.Column("start_date", sa.Date, nullable=False),
+        sa.Column("end_date", sa.Date, nullable=False),
+        sa.Column("type", sa.String, nullable=False),
+        sa.Column("reason", sa.Text, nullable=True),
+        sa.Column("source", sa.String, nullable=False,
+                  server_default="manual"),
+        sa.Column("created_at", sa.DateTime(timezone=True),
+                  server_default=sa.func.now()),
+        sa.CheckConstraint(
+            "type IN ('vacation','office_closure','holiday',"
+            "'no_scheduled_event','other')",
+            name="metric_exemption_type_check"),
+        sa.CheckConstraint("end_date >= start_date"),
+        schema="wealth",
+    )
+    op.create_index("metric_exemption_user_dates", "metric_exemption",
+                    ["user_id", "start_date", "end_date"],
+                    schema="wealth")
+    op.create_index("ix_metric_exemption_user_id", "metric_exemption",
+                    ["user_id"], schema="wealth")
     op.execute(
         "CREATE OR REPLACE VIEW wealth.current_definition AS "
         "SELECT * FROM wealth.metric_definition WHERE is_current")
@@ -143,6 +176,7 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     op.execute("DROP VIEW IF EXISTS wealth.current_definition")
+    op.drop_table("metric_exemption", schema="wealth")
     op.drop_table("metric_reading", schema="wealth")
     op.drop_table("metric_event", schema="wealth")
     op.drop_table("metric_definition", schema="wealth")

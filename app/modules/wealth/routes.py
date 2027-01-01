@@ -19,10 +19,17 @@ from sqlalchemy.orm import Session
 
 from app.auth import AuthContext, resolve_user, wealth_auth
 from app.db import get_session as _get_session
-from app.modules.wealth.derive import derive_status, derive_value, due_date
+from app.modules.wealth.derive import (
+    derive_expected_target,
+    derive_status,
+    derive_value,
+    due_date,
+    exempt_days,
+)
 from app.modules.wealth.models import (
     MetricDefinition,
     MetricEvent,
+    MetricExemption,
     MetricReading,
 )
 
@@ -79,12 +86,54 @@ class MetricStatus(BaseModel):
     latest_value: float | None
     last_event_at: datetime | None
     due_date: date | None
+    # Target after exemptions; 0 = expected zero, unscored.
+    # None = no adjustment applies, judge against target_value.
+    expected_target: float | None
     status: str | None
 
 
 class HistoryPoint(BaseModel):
     week_start: date
     value: float
+    source: str
+    # Judged server-side so aggregations count only judged weeks:
+    # status None with expected_target 0 is an exempt week, not a miss.
+    expected_target: float | None = None
+    status: str | None = None
+
+
+class ExemptionType(StrEnum):
+    vacation = "vacation"
+    office_closure = "office_closure"
+    holiday = "holiday"
+    no_scheduled_event = "no_scheduled_event"
+    other = "other"
+
+
+class ExemptionIn(BaseModel):
+    # None covers every metric; set to scope to one metric.
+    metric_key: str | None = Field(
+        default=None, pattern=r"^[a-z][a-z0-9_]*$")
+    start_date: date
+    end_date: date
+    type: ExemptionType
+    reason: str | None = None
+    source: str = "manual"
+
+    @model_validator(mode="after")
+    def dates_in_order(self):
+        if self.end_date < self.start_date:
+            raise ValueError("end_date must be on or after start_date")
+        return self
+
+
+class ExemptionOut(BaseModel):
+    id: int
+    metric_key: str | None
+    start_date: date
+    end_date: date
+    type: ExemptionType
+    reason: str | None
     source: str
 
 
@@ -158,6 +207,34 @@ def _raw_by_key(session, user_id: int):
     return events, readings
 
 
+def _exemption_periods(session, user_id: int):
+    """All exemption periods for the user, keyed by scope.
+
+    Returns (global_periods, by_key): metric_key NULL covers every
+    metric; a keyed period covers only that metric.
+    """
+    global_periods, by_key = [], {}
+    for x in session.scalars(select(MetricExemption).where(
+            MetricExemption.user_id == user_id)).all():
+        period = (x.start_date, x.end_date)
+        if x.metric_key is None:
+            global_periods.append(period)
+        else:
+            by_key.setdefault(x.metric_key, []).append(period)
+    return global_periods, by_key
+
+
+def _expected(definition, target, periods, as_of: datetime):
+    """Expected target for the trailing window ending at as_of."""
+    if definition.window_days is None:
+        return None
+    window_end = as_of.date()
+    window_start = window_end - timedelta(days=definition.window_days - 1)
+    return derive_expected_target(
+        target, definition.comparison, definition.window_days,
+        exempt_days(periods, window_start, window_end))
+
+
 @router.get("/metrics", response_model=list[MetricStatus])
 def list_metrics(session: SessionDep,
                  auth: Annotated[AuthContext, Depends(wealth_auth(False))],
@@ -174,6 +251,7 @@ def list_metrics(session: SessionDep,
         stmt.order_by(MetricDefinition.wealth, MetricDefinition.name)).all()
     user = resolve_user(session, auth)
     events, readings = _raw_by_key(session, user.id)
+    global_periods, periods_by_key = _exemption_periods(session, user.id)
     now = datetime.now(UTC)
     out = []
     for d in defs:
@@ -182,6 +260,9 @@ def list_metrics(session: SessionDep,
         value = derive_value(d.aggregation, d.window_days, ev, rd, now)
         target = float(d.target_value) if d.target_value is not None else None
         stamps = list(ev) + [t for t, _ in rd]
+        expected = _expected(
+            d, target,
+            global_periods + periods_by_key.get(d.metric_key, []), now)
         out.append(MetricStatus(
             metric_key=d.metric_key, name=d.name, wealth=d.wealth,
             kind=d.kind, unit=d.unit, target_value=target,
@@ -193,7 +274,9 @@ def list_metrics(session: SessionDep,
             last_event_at=max(ev) if ev else None,
             due_date=due_date(d.window_days, ev)
             if d.aggregation == Aggregation.count else None,
-            status=derive_status(d.kind, target, d.comparison, value)))
+            expected_target=expected,
+            status=derive_status(d.kind, target, d.comparison, value,
+                                 expected)))
     return out
 
 
@@ -222,6 +305,8 @@ def history(key: str, session: SessionDep,
     stamps = list(events) + [t for t, _ in readings]
     if not stamps:
         return []
+    global_periods, periods_by_key = _exemption_periods(session, user.id)
+    periods = global_periods + periods_by_key.get(key, [])
     first = _sunday(min(stamps).date())
     last = _sunday(datetime.now(UTC).date())
     points = []
@@ -238,8 +323,15 @@ def history(key: str, session: SessionDep,
             value = derive_value(version.aggregation, version.window_days,
                                  events, readings, as_of)
             if value is not None:
-                points.append(HistoryPoint(week_start=week, value=value,
-                                           source="derived"))
+                target = (float(version.target_value)
+                          if version.target_value is not None else None)
+                expected = _expected(version, target, periods, as_of)
+                points.append(HistoryPoint(
+                    week_start=week, value=value, source="derived",
+                    expected_target=expected,
+                    status=derive_status(version.kind, target,
+                                         version.comparison, value,
+                                         expected)))
         week += timedelta(weeks=1)
     return points
 
@@ -332,3 +424,43 @@ def new_definition(d: DefinitionIn, session: SessionDep,
             409, f"Definition for {d.metric_key!r} changed concurrently; "
                  "re-read and retry.") from exc
     return {"metric_key": d.metric_key, "version": version}
+
+
+@router.get("/exemptions", response_model=list[ExemptionOut])
+def list_exemptions(session: SessionDep,
+                    auth: Annotated[AuthContext,
+                                    Depends(wealth_auth(False))],
+                    ) -> list[ExemptionOut]:
+    """Exemption periods for the user, oldest first."""
+    user = resolve_user(session, auth)
+    rows = session.scalars(select(MetricExemption).where(
+        MetricExemption.user_id == user.id)
+        .order_by(MetricExemption.start_date)).all()
+    return [ExemptionOut(id=x.id, metric_key=x.metric_key,
+                         start_date=x.start_date, end_date=x.end_date,
+                         type=x.type, reason=x.reason, source=x.source)
+            for x in rows]
+
+
+@router.post("/exemptions", status_code=201)
+def add_exemption(x: ExemptionIn, session: SessionDep,
+                  auth: Annotated[AuthContext,
+                                  Depends(wealth_auth(True))]) -> dict:
+    """Record a period where the opportunity did not exist.
+
+    metric_key NULL covers every metric; a keyed exemption must name
+    a known metric, same rule as raw data.
+    """
+    user = resolve_user(session, auth)
+    if x.metric_key is not None:
+        _require_known(session, x.metric_key)
+    row = MetricExemption(
+        user_id=user.id, metric_key=x.metric_key,
+        start_date=x.start_date, end_date=x.end_date, type=x.type,
+        reason=x.reason, source=x.source)
+    session.add(row)
+    session.commit()
+    session.refresh(row)
+    return {"id": row.id, "metric_key": row.metric_key,
+            "start_date": row.start_date.isoformat(),
+            "end_date": row.end_date.isoformat(), "type": row.type}

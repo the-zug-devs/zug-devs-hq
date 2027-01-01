@@ -19,9 +19,18 @@ judgment. Aggregation semantics:
   computed ratio/percent (numerator/denominator are not modeled).
 
 Goals use avg/latest and never get a status.
+
+Exemptions (metric_exemption): a period where the opportunity did
+not exist — vacation, office closure, no scheduled event. The raw
+value is never rewritten; derivation computes an *expected target*
+for the window. Exempt days shrink a gte count/sum target in
+proportion to the window they cover; a fully exempt window has
+expected target 0 and is unscored (status None), so aggregations
+(year reviews, on-track rates) count only judged windows. lte/eq
+targets are never scaled: an exempt week does not raise a ceiling.
 """
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 
 def _aware(dt: datetime) -> datetime:
@@ -88,20 +97,61 @@ def due_date(window_days, events):
     return (ev[-1] + timedelta(days=window_days)).date()
 
 
-def derive_status(kind, target, comparison, value):
+def exempt_days(periods, window_start: date, window_end: date) -> int:
+    """Days of [window_start, window_end] covered by exemption periods.
+
+    periods: iterable of (start_date, end_date), inclusive both ends.
+    Overlapping periods union — a vacation inside an office closure
+    is still one absence, not two.
+    """
+    covered: set[date] = set()
+    for start, end in periods:
+        day = max(start, window_start)
+        last = min(end, window_end)
+        while day <= last:
+            covered.add(day)
+            day += timedelta(days=1)
+    return len(covered)
+
+
+def derive_expected_target(target, comparison, window_days, exempt):
+    """Target adjusted for exempt days in the window, or None.
+
+    None means "no adjustment applies" (unset target, no window, or
+    a comparison exemptions do not scale) — judge against the
+    nominal target. A fully exempt window returns 0.0: expected
+    zero, unscored. Partial coverage scales proportionally, which
+    matches cadence-style targets (sessions per week); a metric
+    scheduled on specific weekdays is approximated, not exact.
+    """
+    if target is None or window_days is None or str(comparison) != "gte":
+        return None
+    if exempt <= 0:
+        return float(target)
+    remaining = max(window_days - exempt, 0)
+    return float(target) * remaining / window_days
+
+
+def derive_status(kind, target, comparison, value, expected_target=None):
     """Binary status; None for goals, unset targets, or missing values.
+
+    expected_target (from derive_expected_target) replaces the
+    nominal target when given; expected 0 is unscored — the
+    opportunity did not exist that window, so a raw 0 is not a miss.
 
     The single backend authority for status judgment. The frontend
     mirror (web/src/pages/metrics/status.ts) exists only so sample
-    data and per-week history can be judged client-side; keep the
-    two rules identical.
+    data can be judged client-side; keep the two rules identical.
     """
     if str(kind) == "goal" or target is None or value is None \
             or comparison is None:
         return None
+    judged = target if expected_target is None else expected_target
+    if judged == 0:
+        return None
     ok = {
-        "gte": value >= target,
-        "lte": value <= target,
-        "eq": value == target,
+        "gte": value >= judged,
+        "lte": value <= judged,
+        "eq": value == judged,
     }[str(comparison)]
     return "on_track" if ok else "behind"
