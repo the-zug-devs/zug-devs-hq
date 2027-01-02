@@ -52,9 +52,9 @@ function fmt(m: MetricStatus, v: number | null): string {
   if (v == null) return "—";
   if (m.unit === "USD") return `$${Math.round(v).toLocaleString()}`;
   if (m.unit === "steps") return Math.round(v).toLocaleString();
-  if (m.metric_key === "sleep_avg_1w") {
-    const h = Math.floor(v);
-    return `${h}h${String(Math.round((v - h) * 60)).padStart(2, "0")}m`;
+  if (m.metric_key === "sleep_avg_1w" || m.metric_key === "screen_time_avg_1w") {
+    const mins = Math.round(v * 60);
+    return `${Math.floor(mins / 60)}h${String(mins % 60).padStart(2, "0")}m`;
   }
   if (m.metric_key === "weight_change_1w")
     return `${v > 0 ? "+" : ""}${v.toFixed(1)} lbs`;
@@ -67,13 +67,15 @@ function statusAt(m: MetricStatus, week: string): boolean | null {
   // complete view, so cadence rows count here like any metric.
   const p = m.history.find((h) => h.week_start === week);
   if (!p) return null;
+  if (p.status !== undefined)
+    return p.status === null ? null : p.status === "on_track";
   const status = judgeStatus(m.kind, m.target_value, m.comparison, p.value);
   return status === null ? null : status === "on_track";
 }
 
 function Sparkline({ m }: { m: MetricStatus }) {
   if (m.history.length < 2)
-    return <span className="text-xs text-muted-foreground">not yet tracking</span>;
+    return <span className="text-xs text-muted-foreground">{m.history.length === 1 ? "1 week so far" : "not yet tracking"}</span>;
   const color =
     m.status === "behind"
       ? "var(--negative)"
@@ -143,7 +145,7 @@ function MetricRow({ m, refWeek }: { m: MetricStatus; refWeek: string | null }) 
         <p className="mt-0.5 text-xs text-muted-foreground">
           {cadence
             ? cadenceText(m, refWeek)
-            : <>Current {fmt(m, m.latest_value)} · Target {fmt(m, m.target_value)}</>}
+            : <>Current {fmt(m, m.latest_value)} · Target {fmt(m, m.expected_target ?? m.target_value)}{m.expected_target != null && m.expected_target !== m.target_value && <>* (adj. from {fmt(m, m.target_value)})</>}</>}
         </p>
       </div>
       {!cadence && (
@@ -269,7 +271,7 @@ export default function Metrics() {
     : null;
   const goals = metrics.filter((m) => m.kind === "goal");
   const trend = (key: string) =>
-    metrics.find((m) => m.metric_key === key)?.history.map((h) => ({
+    metrics.find((m) => m.metric_key === key)?.history.slice(-12).map((h) => ({
       week: h.week_start.slice(5),
       value: h.value,
     })) ?? [];
@@ -282,7 +284,7 @@ export default function Metrics() {
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">
           Weekly Wealth Check
-          {weekLabel && <> · week of {weekLabel}</>}
+          {weekLabel && <> · data through week of {weekLabel}</>}
           {data?.isSample && <> · sample data until Lakebase is live</>}
         </p>
       </div>
@@ -345,7 +347,7 @@ export default function Metrics() {
           </Card>
           {(
             [
-              ["savings", "Savings trend", "var(--chart-1)", (v: number) => `$${Math.round(v / 1000)}k`],
+              ["net_worth", "Net worth trend", "var(--chart-1)", (v: number) => `$${Math.round(v / 1000)}k`],
               ["body_weight", "Body weight trend", "var(--chart-2)", (v: number) => `${v}`],
             ] as const
           ).map(([key, title, color, tick]) => (

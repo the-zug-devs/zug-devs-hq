@@ -28,7 +28,12 @@ type ApiMetricStatus = components["schemas"]["MetricStatus"];
  */
 export type MetricStatus = Omit<ApiMetricStatus, "status"> & {
   status: "on_track" | "behind" | null;
-  history: { week_start: string; value: number }[];
+  expected_target?: number | null;
+  history: {
+    week_start: string;
+    value: number;
+    status?: "on_track" | "behind" | null;
+  }[];
 };
 
 // Sample series weeks only — the page derives its weeks from the data.
