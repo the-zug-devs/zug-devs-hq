@@ -90,6 +90,12 @@ def create_app() -> FastAPI:
     app.include_router(gym_router, prefix="/api/gym", tags=["gym"])
     app.include_router(food_router, prefix="/api/food", tags=["food"])
     app.include_router(wealth_router, prefix="/api/wealth", tags=["wealth"])
+    # Agent surface: same routes under /api/agent/wealth, the only
+    # Easy-Auth-exempt path (infra auth.tf). API-key only there --
+    # exempt paths get no principal header injected, and an external
+    # caller could spoof one, so app/auth.py ignores it on this path.
+    app.include_router(wealth_router, prefix="/api/agent/wealth",
+                       tags=["wealth-agent"])
 
     @app.get("/api/health")
     def health() -> dict:
