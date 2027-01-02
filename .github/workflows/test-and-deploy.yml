@@ -117,7 +117,7 @@ jobs:
         run: python -m pytest -q -m integration tests/test_integration.py
 
   deploy:
-    name: Deploy to ${{ inputs.target || 'dev' }}
+    name: Deploy
     needs: [python, web, integration]
     # Fork PRs get no OIDC/secrets; tests still run, deploy skips.
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
