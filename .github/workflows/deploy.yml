@@ -1,11 +1,13 @@
 name: Deploy to Azure Container Apps
 
 # One pipeline: backend + frontend tests gate the deploy in the same
-# run. Merges to main deploy dev automatically; prod only on manual
-# dispatch with target=prd. Manual dispatch can run from any branch,
-# so a PR branch can be tested on dev before merging.
+# run. Opening/updating a PR into main deploys dev automatically, as
+# does merging to main; prod only on manual dispatch with
+# target=prd.
 on:
   push:
+    branches: [main]
+  pull_request:
     branches: [main]
   workflow_dispatch:
     inputs:
@@ -87,6 +89,8 @@ jobs:
   deploy:
     name: Deploy to ${{ inputs.target || 'dev' }}
     needs: [python, web]
+    # Fork PRs get no OIDC/secrets; tests still run, deploy skips.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
       - name: Guard — skip until Azure OIDC variables are configured
