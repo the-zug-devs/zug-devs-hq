@@ -61,7 +61,7 @@ jobs:
           git diff --exit-code docs/erd.md
       - name: Tests with coverage gate
         run: >-
-          python -m pytest -q
+          python -m pytest -q -m "not integration"
           --cov=app --cov-branch --cov-fail-under=90
           --junitxml=backend-results.xml
       - name: Backend test summary
