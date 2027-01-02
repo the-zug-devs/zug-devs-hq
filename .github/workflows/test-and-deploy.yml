@@ -38,7 +38,7 @@ concurrency:
 env:
   IMAGE: ghcr.io/the-zug-devs/zug-devs-hq
   RESOURCE_GROUP: rg-zug-devs
-  CONTAINER_APP: zug-devs-hq-${{ inputs.target || 'dev' }}
+  CONTAINER_APP: zug-devs-hq-${{ inputs.target || (github.event_name == 'pull_request' && 'dev' || 'prd') }}
 
 jobs:
   python:
