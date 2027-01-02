@@ -251,8 +251,9 @@ def test_history_derived_weekly(monkeypatch):
 
 
 def test_metrics_503_when_db_unconfigured(monkeypatch):
-    monkeypatch.delenv("LAKEBASE_DATABASE_URL", raising=False)
-    monkeypatch.delenv("PGHOST", raising=False)
+    for var in ("LAKEBASE_DATABASE_URL", "PGHOST", "DATABRICKS_CLIENT_ID",
+                "LAKEBASE_ENDPOINT_RESOURCE_NAME"):
+        monkeypatch.delenv(var, raising=False)
     monkeypatch.setenv("ZUG_DEVS_AGENT_API_KEY", "test-key")
     r = client.get("/api/wealth/metrics", headers={"X-API-Key": "test-key"})
     assert r.status_code == 503
