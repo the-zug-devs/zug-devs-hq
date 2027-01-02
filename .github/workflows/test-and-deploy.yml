@@ -147,7 +147,7 @@ jobs:
     name: Deploy
     needs: [python, web, integration]
     # Fork PRs get no OIDC/secrets; tests still run, deploy skips.
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    if: (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && (inputs.target != 'prd' || github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     steps:
       - name: Guard — skip until Azure OIDC variables are configured
