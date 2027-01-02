@@ -157,15 +157,17 @@ function MetricRow({ m, refWeek }: { m: MetricStatus; refWeek: string | null }) 
 }
 
 function GoalCard({ m }: { m: MetricStatus }) {
-  const cur = m.latest_value ?? 0;
+  const cur = m.latest_value;
   const target = m.target_value ?? 0;
   const prev = m.history[m.history.length - 2]?.value;
-  const change = prev == null ? null : cur - prev;
-  const toGo = Math.abs(target - cur);
+  const change = prev == null || cur == null ? null : cur - prev;
+  const toGo = cur == null ? null : Math.abs(target - cur);
   const pct =
-    m.comparison === "gte"
-      ? Math.min(100, (cur / target) * 100)
-      : Math.min(100, (target / cur) * 100);
+    cur == null || cur === 0
+      ? 0
+      : m.comparison === "gte"
+        ? Math.min(100, (cur / target) * 100)
+        : Math.min(100, (target / cur) * 100);
   return (
     <Card>
       <CardHeader className="pb-2">
@@ -173,9 +175,9 @@ function GoalCard({ m }: { m: MetricStatus }) {
         <CardDescription>Goal — no verdict</CardDescription>
       </CardHeader>
       <CardContent>
-        <p className="font-display text-4xl font-bold tracking-tight">{fmt(m, cur)}</p>
+        <p className="font-display text-4xl font-bold tracking-tight">{cur == null ? "—" : fmt(m, cur)}</p>
         <p className="mt-1 text-sm text-muted-foreground">
-          Target {fmt(m, target)} · {fmt(m, toGo)} to go
+          Target {fmt(m, target)}{toGo != null && <> · {fmt(m, toGo)} to go</>}
           {change != null && (
             <>
               {" "}· {change > 0 ? "+" : ""}
