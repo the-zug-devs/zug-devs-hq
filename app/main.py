@@ -11,7 +11,7 @@ import os
 import time
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -96,6 +96,21 @@ def create_app() -> FastAPI:
     # caller could spoof one, so app/auth.py ignores it on this path.
     app.include_router(wealth_router, prefix="/api/agent/wealth",
                        tags=["wealth-agent"])
+
+    @app.get("/api/me")
+    def me(x_ms_client_principal: str | None = Header(default=None)):
+        """Signed-in identity for the header menu, from the Easy Auth
+        principal header (/.auth/me returns SPA HTML here -- token
+        store is off). Behind Easy Auth only; no header -> 401 and
+        the frontend keeps its sample fallback."""
+        from app.auth import _principal_trusted, parse_principal
+
+        if not _principal_trusted(x_ms_client_principal):
+            raise HTTPException(status_code=401,
+                                detail="Authentication required.")
+        auth = parse_principal(x_ms_client_principal)
+        return {"name": auth.display_name, "email": auth.email,
+                "avatar_url": auth.avatar_url}
 
     @app.get("/api/health")
     def health() -> dict:

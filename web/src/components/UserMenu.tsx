@@ -62,6 +62,19 @@ export function parseAuthMe(payload: unknown): UserIdentity | null {
   };
 }
 
+/** Parse GET /api/me: { name, email, avatar_url } from the principal. */
+export function parseApiMe(payload: unknown): UserIdentity | null {
+  const name = (payload as { name?: string } | null)?.name?.trim();
+  if (!name) return null;
+  const avatarUrl = (payload as { avatar_url?: string }).avatar_url;
+  return {
+    name: name.split(/\s+/)[0],
+    initials: initialsFor(name),
+    signedIn: true,
+    ...(avatarUrl ? { avatarUrl } : {}),
+  };
+}
+
 function Avatar({
   initials,
   avatarUrl,
@@ -116,10 +129,10 @@ export default function UserMenu() {
     // there is no 404 noise and no interference with mocked fetches.
     if (!import.meta.env.PROD) return;
     let cancelled = false;
-    fetch("/.auth/me", { headers: { Accept: "application/json" } })
+    fetch("/api/me", { headers: { Accept: "application/json" } })
       .then((r) => (r.ok ? r.json() : null))
       .then((payload) => {
-        const parsed = parseAuthMe(payload);
+        const parsed = parseApiMe(payload);
         if (!cancelled && parsed) setIdentity(parsed);
       })
       .catch(() => {
