@@ -1,8 +1,11 @@
 """Authentication: Entra Easy Auth for humans, API key for the agent.
 
 Decided 2026-12-25. Azure Container Apps Easy Auth (Entra ID) gates
-the browser surface; /api/wealth/* is exempted at the edge so Muse
-can pull and push metrics with an API key. The app therefore
+the browser surface (/api/wealth/*, principal header injected);
+only /api/agent/* is exempted at the edge so Muse can pull and
+push metrics with an API key. Exempt paths get NO principal header
+injected -- and a caller could spoof one -- so the agent path
+accepts the API key only and ignores the header entirely. The app therefore
 authorizes wealth routes itself, accepting EITHER:
 
 (a) the Easy Auth principal header (X-MS-CLIENT-PRINCIPAL) injected
@@ -39,7 +42,7 @@ import secrets
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
-from fastapi import Header, HTTPException
+from fastapi import Header, HTTPException, Request
 
 
 def _key_valid(x_api_key: str | None) -> bool:
@@ -160,10 +163,15 @@ def wealth_auth(write: bool):
     Reads and writes share dual auth; writes additionally fail closed
     (503) when neither path is configured."""
     def dep(
+        request: Request,
         x_api_key: str | None = Header(default=None),
         x_ms_client_principal: str | None = Header(default=None),
     ) -> AuthContext:
-        if _principal_trusted(x_ms_client_principal):
+        # Agent path is Easy-Auth-exempt: no principal header is
+        # injected there, and any header present was set by the
+        # caller. API key only; never trust the header on this path.
+        agent_path = request.url.path.startswith("/api/agent/")
+        if not agent_path and _principal_trusted(x_ms_client_principal):
             return parse_principal(x_ms_client_principal)
         if _key_valid(x_api_key):
             return AuthContext(kind="api_key")
