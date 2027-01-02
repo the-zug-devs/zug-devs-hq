@@ -63,6 +63,20 @@ jobs:
         run: >-
           python -m pytest -q
           --cov=app --cov-branch --cov-fail-under=90
+          --junitxml=backend-results.xml
+      - name: Backend test summary
+        if: always()
+        run: |
+          python - <<'EOF' >> "$GITHUB_STEP_SUMMARY"
+          import xml.etree.ElementTree as ET
+          r = ET.parse("backend-results.xml").getroot()
+          suites = [r] if r.tag == "testsuite" else list(r)
+          t = sum(int(x.get("tests", 0)) for x in suites)
+          f = sum(int(x.get("failures", 0)) + int(x.get("errors", 0)) for x in suites)
+          sk = sum(int(x.get("skipped", 0)) for x in suites)
+          print("## Backend Test Report\n")
+          print(f"- Tests: {t - f - sk} passed, {f} failed, {sk} skipped, {t} total")
+          EOF
 
   web:
     name: Frontend tests (typecheck + vitest + build)
@@ -114,7 +128,20 @@ jobs:
       - name: Install pinned dependencies
         run: pip install -r requirements-dev.txt
       - name: Integration tests (migrations, upserts, derivation)
-        run: python -m pytest -q -m integration tests/test_integration.py
+        run: python -m pytest -q -m integration tests/test_integration.py --junitxml=integration-results.xml
+      - name: Integration test summary
+        if: always()
+        run: |
+          python - <<'EOF' >> "$GITHUB_STEP_SUMMARY"
+          import xml.etree.ElementTree as ET
+          r = ET.parse("integration-results.xml").getroot()
+          suites = [r] if r.tag == "testsuite" else list(r)
+          t = sum(int(x.get("tests", 0)) for x in suites)
+          f = sum(int(x.get("failures", 0)) + int(x.get("errors", 0)) for x in suites)
+          sk = sum(int(x.get("skipped", 0)) for x in suites)
+          print("## Integration Test Report\n")
+          print(f"- Tests: {t - f - sk} passed, {f} failed, {sk} skipped, {t} total")
+          EOF
 
   deploy:
     name: Deploy
