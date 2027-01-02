@@ -82,10 +82,23 @@ function Sparkline({ m }: { m: MetricStatus }) {
       : m.status === "on_track"
         ? "var(--positive)"
         : "var(--muted-foreground)";
+  const last = m.history.length - 1;
   return (
-    <LineChart width={104} height={34} data={m.history} aria-hidden>
+    <LineChart width={104} height={34} data={m.history}>
       <YAxis hide domain={sparklineDomain(m)} />
-      <Line isAnimationActive={false} type="monotone" dataKey="value" stroke={color} strokeWidth={2} dot={false} />
+      <Tooltip
+        {...tooltipProps}
+        labelFormatter={(_, payload) =>
+          `Week of ${payload?.[0]?.payload?.week_start ?? ""}`}
+        formatter={(v) => [fmt(m, Number(v)), m.name]}
+      />
+      <Line isAnimationActive={false} type="monotone" dataKey="value" stroke={color} strokeWidth={2}
+        dot={(props: { cx?: number; cy?: number; index?: number }) =>
+          props.index === last ? (
+            <circle key="last" cx={props.cx} cy={props.cy} r={2.5} fill={color} />
+          ) : (
+            <g key={props.index} />
+          )} />
       {m.kind === "metric" && m.target_value != null && (
         <ReferenceLine y={m.target_value} stroke="var(--muted-foreground)" strokeDasharray="3 3" />
       )}
@@ -190,8 +203,11 @@ function GoalCard({ m }: { m: MetricStatus }) {
             </>
           )}
         </p>
-        <div className="mt-3 h-2 rounded-full bg-progress-track" aria-hidden>
-          <div className="h-2 rounded-full bg-accent-brass" style={{ width: `${pct}%` }} />
+        <div className="mt-3 flex items-center gap-2">
+          <div className="h-2 flex-1 rounded-full bg-progress-track" aria-hidden>
+            <div className="h-2 rounded-full bg-accent-brass" style={{ width: `${pct}%` }} />
+          </div>
+          <span className="text-xs font-medium text-muted-foreground">{Math.round(pct)}%</span>
         </div>
         <div className="mt-2">
           <Sparkline m={m} />
@@ -338,9 +354,9 @@ export default function Metrics() {
                 <AreaChart data={overall}>
                   <CartesianGrid vertical={false} />
                   <XAxis dataKey="week" tickLine={false} axisLine={false} />
-                  <YAxis domain={[0, 100]} tickLine={false} axisLine={false} width={32} />
+                  <YAxis domain={[0, 100]} tickFormatter={(v) => `${v}%`} tickLine={false} axisLine={false} width={40} />
                   <Tooltip {...tooltipProps} formatter={(v) => [`${v}%`, "On track"]} />
-                  <Area isAnimationActive={false} type="monotone" dataKey="pct" stroke="var(--color-pct)" fill="var(--color-pct)" fillOpacity="var(--chart-fill-opacity)" />
+                  <Area isAnimationActive={false} type="monotone" dataKey="pct" stroke="var(--color-pct)" strokeWidth={2} fill="var(--color-pct)" fillOpacity="var(--chart-fill-opacity)" dot={{ r: 2.5 }} />
                 </AreaChart>
               </ChartContainer>
             </CardContent>
@@ -362,8 +378,17 @@ export default function Metrics() {
                     <CartesianGrid vertical={false} />
                     <XAxis dataKey="week" tickLine={false} axisLine={false} />
                     <YAxis domain={["auto", "auto"]} tickFormatter={tick} tickLine={false} axisLine={false} width={44} />
-                    <Tooltip {...tooltipProps} />
-                    <Line isAnimationActive={false} type="monotone" dataKey="value" stroke="var(--color-value)" strokeWidth={2} dot={false} />
+                    <Tooltip {...tooltipProps} formatter={(v) => [
+                      key === "net_worth"
+                        ? `$${Math.round(Number(v)).toLocaleString()}`
+                        : `${Number(v).toFixed(1)} lbs`,
+                      title,
+                    ]} />
+                    {key === "body_weight" && (
+                      <ReferenceLine y={metrics.find((m) => m.metric_key === key)?.target_value ?? undefined}
+                        stroke="var(--muted-foreground)" strokeDasharray="3 3" />
+                    )}
+                    <Line isAnimationActive={false} type="monotone" dataKey="value" stroke="var(--color-value)" strokeWidth={2} dot={{ r: 2 }} />
                   </LineChart>
                 </ChartContainer>
               </CardContent>
@@ -385,11 +410,11 @@ export default function Metrics() {
                 {judged.length ? `${on}/${judged.length} on track` : "not yet tracking"}
               </span>
             </div>
-            <div className="mb-3 h-1.5 rounded-full bg-progress-track" aria-hidden>
-              <div
-                className="h-1.5 rounded-full bg-accent-brass"
-                style={{ width: judged.length ? `${(on / judged.length) * 100}%` : "0%" }}
-              />
+            <div className="mb-3 flex h-1.5 overflow-hidden rounded-full bg-progress-track" aria-hidden>
+              <div className="h-full bg-positive"
+                style={{ width: judged.length ? `${(on / judged.length) * 100}%` : "0%" }} />
+              <div className="h-full bg-negative"
+                style={{ width: judged.length ? `${((judged.length - on) / judged.length) * 100}%` : "0%" }} />
             </div>
             <Card>
               <CardContent className="py-1">
