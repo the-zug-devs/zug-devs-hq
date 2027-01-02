@@ -1,13 +1,11 @@
 name: Deploy to Azure Container Apps
 
-# Dev first, always: merges to main deploy dev automatically once CI
-# passes. Prod deploys only on manual dispatch with target=prd.
-# Manual dispatch can run from any branch, so a PR branch can be
-# tested on dev before merging.
+# One pipeline: backend + frontend tests gate the deploy in the same
+# run. Merges to main deploy dev automatically; prod only on manual
+# dispatch with target=prd. Manual dispatch can run from any branch,
+# so a PR branch can be tested on dev before merging.
 on:
-  workflow_run:
-    workflows: [CI]
-    types: [completed]
+  push:
     branches: [main]
   workflow_dispatch:
     inputs:
@@ -41,10 +39,54 @@ env:
   CONTAINER_APP: zug-devs-hq-${{ inputs.target || 'dev' }}
 
 jobs:
+  python:
+    name: Backend tests (pytest + coverage gate)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - name: Install pinned dependencies
+        run: pip install -r requirements-dev.txt
+      - name: Lint
+        run: ruff check app tests scripts
+      - name: ERD diagram is up-to-date
+        run: |
+          python scripts/gen_erd.py
+          git diff --exit-code docs/erd.md
+      - name: Tests with coverage gate
+        run: >-
+          python -m pytest -q
+          --cov=app --cov-branch --cov-fail-under=90
+
+  web:
+    name: Frontend tests (typecheck + vitest + build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Tests
+        run: npm test
+      - name: Build
+        run: npm run build
+
   deploy:
-    if: >-
-      github.event_name == 'workflow_dispatch' ||
-      github.event.workflow_run.conclusion == 'success'
+    name: Deploy to ${{ inputs.target || 'dev' }}
+    needs: [python, web]
     runs-on: ubuntu-latest
     steps:
       - name: Guard — skip until Azure OIDC variables are configured
@@ -59,27 +101,8 @@ jobs:
             echo "ready=true" >> "$GITHUB_OUTPUT"
           fi
 
-      # Manual dispatch must not bypass CI: require a successful CI
-      # check run for this exact commit. (workflow_run deploys are
-      # already gated on CI success by the job condition.)
-      - name: Require CI success for this commit (manual dispatch)
-        if: steps.guard.outputs.ready == 'true' && github.event_name == 'workflow_dispatch'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          conclusion=$(gh api \
-            "repos/${{ github.repository }}/commits/${{ github.sha }}/check-runs" \
-            --jq '[.check_runs[] | select(.name | test("^(Backend|Frontend) tests")) | .conclusion] | if length < 2 then "none" elif all(. == "success") then "success" else "failed" end')
-          echo "CI conclusion for ${{ github.sha }}: $conclusion"
-          if [ "$conclusion" != "success" ]; then
-            echo "::error::CI has not passed for this commit — refusing to deploy."
-            exit 1
-          fi
-
       - uses: actions/checkout@v4
         if: steps.guard.outputs.ready == 'true'
-        with:
-          ref: ${{ github.event.workflow_run.head_sha || github.ref }}
 
       - name: Build and push image to GHCR
         if: steps.guard.outputs.ready == 'true'
