@@ -18,7 +18,7 @@ async function fetchToday(): Promise<TodayBrief> {
 }
 
 export default function Gym() {
-  const { data: brief, isPending, error } = useQuery({
+  const { data: brief, isPending, error, refetch } = useQuery({
     queryKey: ["gym", "today"],
     queryFn: fetchToday,
   });
@@ -26,7 +26,7 @@ export default function Gym() {
   if (isPending) return (
       <p className="text-muted-foreground" aria-live="polite">Loading today's brief…</p>
     );
-  if (error) return <p role="alert">Could not load today's brief: {error.message}</p>;
+  if (error) return (<p role="alert">Could not load today's brief: {error.message} <button type="button" className="underline" onClick={() => refetch()}>Retry</button></p>);
 
   return (
     <Card>
@@ -50,7 +50,7 @@ export default function Gym() {
             ))}
           </ul>
         )}
-        <p className="mt-4 text-sm">Elliptical: {brief.elliptical_miles} mile</p>
+        <p className="mt-4 text-sm">Elliptical: {brief.elliptical_miles} {brief.elliptical_miles === 1 ? "mile" : "miles"}</p>
       </CardContent>
     </Card>
   );

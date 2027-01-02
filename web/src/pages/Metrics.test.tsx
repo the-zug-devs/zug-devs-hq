@@ -40,8 +40,8 @@ describe("Metrics page", () => {
     expect(screen.getByText("6/6 on track")).toBeInTheDocument();
     expect(screen.getByText("Weight change in the last week")).toBeInTheDocument();
     expect(screen.getByText(/current -0\.3 lbs · target -0\.5 lbs/i)).toBeInTheDocument();
-    expect(screen.getAllByText("On track").length).toBe(13); // 9 weekly + 3 cadence chips + tile label
-    expect(screen.getAllByText("Behind").length).toBe(9); // 8 chips + tile label
+    expect(screen.getAllByText("On track").length).toBe(15); // 9 weekly + 3 cadence chips + tile label + 2 sankey nodes
+    expect(screen.getAllByText("Behind").length).toBe(11); // 8 chips + tile label + 2 sankey nodes
     expect(screen.getAllByText("Not yet tracking").length).toBeGreaterThan(0);
   });
 

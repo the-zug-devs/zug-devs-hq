@@ -18,7 +18,7 @@ async function fetchInventory(): Promise<Inventory> {
 }
 
 export default function Food() {
-  const { data: inventory, isPending, error } = useQuery({
+  const { data: inventory, isPending, error, refetch } = useQuery({
     queryKey: ["food", "inventory"],
     queryFn: fetchInventory,
   });
@@ -26,7 +26,7 @@ export default function Food() {
   if (isPending) return (
       <p className="text-muted-foreground" aria-live="polite">Loading inventory…</p>
     );
-  if (error) return <p role="alert">Could not load inventory: {error.message}</p>;
+  if (error) return (<p role="alert">Could not load inventory: {error.message} <button type="button" className="underline" onClick={() => refetch()}>Retry</button></p>);
 
   return (
     <Card>

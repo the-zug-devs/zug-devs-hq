@@ -319,8 +319,16 @@ def history(key: str, session: SessionDep,
             if d.valid_from <= week and (d.valid_to is None
                                          or week < d.valid_to):
                 version = d
-        if version is not None:
-            value = derive_value(version.aggregation, version.window_days,
+        # Backfilled raw data can predate the first definition version;
+        # judge those weeks under the earliest version rather than
+        # dropping them. Aggregation/window always come from the
+        # current version so a sum->count switch re-derives history
+        # from the raw layer instead of blanking it.
+        if version is None:
+            version = defs[0]
+        current = defs[-1]
+        if True:
+            value = derive_value(current.aggregation, current.window_days,
                                  events, readings, as_of)
             if value is not None:
                 target = (float(version.target_value)
