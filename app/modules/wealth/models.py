@@ -98,6 +98,47 @@ class MetricEvent(Base):
         DateTime(timezone=True), server_default=func.now())
 
 
+class MetricExemption(Base):
+    """A period where the opportunity to do a metric did not exist.
+
+    Not a vacation table: an office closure or a week with no
+    scheduled event is not a vacation, it is simply an absence.
+    ``type`` says which kind of absence it was; derivation treats
+    every type the same — overlapping days shrink the expected
+    target for the window, and a fully exempt window is unscored
+    (status NULL), never behind. The raw layer is untouched: a
+    zero that week stays a raw zero, distinct from "no record".
+
+    ``metric_key`` NULL means the exemption covers every metric
+    (a vacation); set it to scope the exemption to one metric
+    (an office closure exempts commute habits, not workouts).
+    Dates are inclusive on both ends.
+    """
+
+    __tablename__ = "metric_exemption"
+    __table_args__ = (
+        CheckConstraint(
+            "type IN ('vacation','office_closure','holiday',"
+            "'no_scheduled_event','other')"),
+        CheckConstraint("end_date >= start_date"),
+        Index("metric_exemption_user_dates", "user_id",
+              "start_date", "end_date"),
+        {"schema": "wealth"},
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("public.app_user.id"), index=True)
+    metric_key: Mapped[str | None] = mapped_column(String, nullable=True)
+    start_date: Mapped[date] = mapped_column(Date)
+    end_date: Mapped[date] = mapped_column(Date)
+    type: Mapped[str] = mapped_column(String)
+    reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    source: Mapped[str] = mapped_column(String, default="manual")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now())
+
+
 class MetricReading(Base):
     """Raw measurement: a state measured at a time (weight, savings).
 

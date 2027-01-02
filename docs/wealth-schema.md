@@ -14,6 +14,20 @@ Design decisions (2026-12-26):
   `POST /api/wealth/definitions` from outside the repo. Migrations
   are schema-only (zero seed rows); sample data is a generic
   invented persona; tests/docs use made-up values only.
+- **Exemptions, not vacations** (2027-01-01): `metric_exemption`
+  records periods where the opportunity to do a metric did not
+  exist. An office closure or a week with no scheduled event is
+  not a vacation, so the table is named for the absence, with a
+  `type` column (`vacation`, `office_closure`, `holiday`,
+  `no_scheduled_event`, `other`). `metric_key` NULL covers every
+  metric; set it to scope the exemption to one metric. Derivation
+  computes an *expected target* per window: exempt days shrink a
+  `gte` target in proportion to the window they cover, and a fully
+  exempt window has expected target 0 and status NULL — unscored,
+  never behind. The raw value is never rewritten, so "zero
+  happened, zero was expected" stays distinct from "no record".
+  Aggregations (year reviews, on-track rates) count only judged
+  windows. `lte`/`eq` targets never scale.
 - **No cadence kind.** "Dentist once every 6 months" is an ordinary
   metric: target 1, `comparison=gte`, `window_days=182`,
   `aggregation=count`.
@@ -112,6 +126,15 @@ erDiagram
     text source
     timestamptz recorded_at
   }
+  metric_exemption {
+    bigint id PK
+    text metric_key "NULL = every metric"
+    date start_date
+    date end_date
+    text type "vacation|office_closure|holiday|no_scheduled_event|other"
+    text reason
+    text source
+  }
 ```
 
 Uniqueness: definition `(metric_key, version)` + one current per key
@@ -159,6 +182,10 @@ the weekly judged series (trailing 104 weeks).
 
 ## Deriving judgment
 
-Status = judged figure vs `target_value` via `comparison` →
-`on_track`/`behind` (binary, no Close tier); goals, unset targets,
-and no-record rows get NULL. Vacation adjustment remains reader-side.
+Status = judged figure vs the expected target (nominal
+`target_value` shrunk by exempt days in the window; see
+Exemptions above) via `comparison` → `on_track`/`behind` (binary,
+no Close tier); goals, unset targets, no-record rows, and fully
+exempt windows (expected target 0) get NULL. GET /metrics and
+GET /metrics/{key}/history both return `expected_target` and the
+judged `status`, so no reader re-derives the adjustment.

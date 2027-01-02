@@ -127,10 +127,10 @@ def test_metrics_query_filters_by_user(monkeypatch):
     finally:
         app.dependency_overrides.clear()
     assert r.status_code == 200
-    # definitions query + event query + reading query; raw-layer
-    # queries must carry the user_id filter.
+    # definitions query + event + reading + exemption queries;
+    # raw-layer queries must carry the user_id filter.
     raw = [str(s) for s in session.scalars_calls[1:]]
-    assert len(raw) == 2
+    assert len(raw) == 3
     assert all("user_id" in s for s in raw)
 
 
