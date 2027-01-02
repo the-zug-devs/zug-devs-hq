@@ -73,8 +73,11 @@ privately at deploy time through the API from outside this repo;
 an empty database returns an empty metrics list and the UI shows
 its empty state.
 Migrations run as a **deploy step** (`alembic upgrade head` in
-deploy.yml, guard-skipped without the LAKEBASE_DATABASE_URL secret), never at
-app startup.
+deploy.yml, guard-skipped until the service-principal migration
+secrets are set), never at app startup. Alembic uses the app.db
+engine factory, so migrations authenticate as the environment's
+Databricks service principal and mint a 60-minute Lakebase
+credential at connect time (see architecture.md).
 
 Migrations were **squashed pre-first-deploy (2026-12-26)**: no
 database had ever been created anywhere, so the original

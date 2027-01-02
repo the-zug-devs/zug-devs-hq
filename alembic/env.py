@@ -1,12 +1,18 @@
-"""Alembic environment. URL from LAKEBASE_DATABASE_URL / PG* env (app.db)."""
+"""Alembic environment.
+
+Uses the app.db engine factory, so migrations authenticate the
+same way the app does: service-principal OAuth with a freshly
+minted Lakebase credential in deployed environments, static
+LAKEBASE_DATABASE_URL / PG* env for local/CI ephemeral Postgres.
+"""
 
 from logging.config import fileConfig
 
-from sqlalchemy import engine_from_config, pool
+from sqlalchemy import pool
 
 import app.models  # noqa: F401  (app_user in metadata)
 from alembic import context
-from app.db import sqlalchemy_url
+from app.db import create_database_engine, sqlalchemy_url
 from app.models import Base
 from app.modules.wealth import models as _wealth_models  # noqa: F401
 
@@ -24,10 +30,10 @@ def run_migrations_offline() -> None:
 
 
 def run_migrations_online() -> None:
-    cfg = config.get_section(config.config_ini_section, {})
-    cfg["sqlalchemy.url"] = sqlalchemy_url()
-    connectable = engine_from_config(cfg, prefix="sqlalchemy.",
-                                     poolclass=pool.NullPool)
+    # NullPool: one connection for the migration run; in
+    # service-principal mode the do_connect hook mints its
+    # 60-minute credential at connect time.
+    connectable = create_database_engine(poolclass=pool.NullPool)
     with connectable.connect() as connection:
         context.configure(connection=connection,
                           target_metadata=target_metadata,

@@ -4,3 +4,4 @@ pydantic==2.14.4
 psycopg[binary]==3.3.11
 sqlalchemy==2.1.10
 alembic==1.20.1
+databricks-sdk==0.180.0
